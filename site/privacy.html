@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>隐私权政策 · 轻章 PaperKit</title>
+  <meta
+    name="description"
+    content="轻章 PaperKit Chrome 扩展隐私权政策：100% 浏览器本地运行，无后端服务器，零数据收集与上传。"
+  />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="doc-page">
+  <nav class="doc-nav">
+    <div class="ln-inner">
+      <a class="ln-brand" href="./index.html" style="color: var(--ink);">
+        <img src="./icon-128.png" alt="" width="22" height="22" />
+        轻章 PaperKit
+      </a>
+      <a href="./index.html" class="ft-dl" style="margin-left: auto;">← 返回产品首页</a>
+    </div>
+  </nav>
+
+  <header class="doc-hero">
+    <div class="wrap narrow">
+      <p class="eyebrow blue">隐私权政策 · Privacy Policy</p>
+      <h1 class="title" style="font-size: clamp(34px, 5vw, 56px);">你的数据，始终只属于你。</h1>
+      <p class="lead">最后更新日期：2026 年 11 月 30 日</p>
+    </div>
+  </header>
+
+  <main class="doc-body">
+    <div class="wrap narrow">
+      <h2>1. 核心承诺（零外部服务器）</h2>
+      <p>
+        <strong>轻章 PaperKit</strong> 是一款纯客户端运行的浏览器扩展程序。我们<strong>没有任何自有或第三方后端服务器</strong>，不会收集、存储、出售或向任何外部服务传输您的个人身份信息、网页浏览历史、X 账号登录凭据或未公开的文章草稿内容。
+      </p>
+
+      <h2>2. 本地数据处理说明</h2>
+      <p>
+        您在 X 长文创作页面粘贴或拖入的 Markdown 文稿、关联的本地配图压缩、<code>5:2</code> 章节概览封面绘制以及实时大纲字数统计，全部在您本机浏览器的内存中即时完成。仅当您在 <code>x.com/compose/articles*</code> 页面主动执行「导入」或「设置封面」操作时，图文内容才会通过您本人已登录的浏览器会话直接保存至 X（Twitter）官方草稿接口。
+      </p>
+
+      <h2>3. 扩展权限用途公开</h2>
+      <ul>
+        <li>
+          <strong><code>storage</code>（本地存储权限）：</strong>仅用于在您的浏览器本机保存界面偏好设置（如封面默认配色、是否开启导入后自动刷新加载图片、悬浮球停靠位置）以及您主动授权的本地图片文件夹句柄（保存在浏览器本机 IndexedDB 中）。
+        </li>
+        <li>
+          <strong><code>x.com / twitter.com</code>（站点权限）：</strong>仅用于在 X 官方长文编辑页面挂载轻章排版与实时大纲浮窗，并完成草稿与头图的同步保存。
+        </li>
+        <li>
+          <strong>外部网络图片拉取：</strong>仅当您的 Markdown 文稿中引用了公开图床 URL 时，由您的浏览器直接请求该图片并上传至您的 X 草稿，全程不经过任何第三方中转代理。
+        </li>
+      </ul>
+
+      <h2>4. 无第三方统计与追踪</h2>
+      <p>
+        本扩展不集成 Google Analytics、广告 SDK 或任何形式的遥测与行为追踪脚本，亦不加载任何远程托管代码。
+      </p>
+
+      <h2>5. English Summary (For Chrome Web Store Review)</h2>
+      <p>
+        <strong>PaperKit (轻章 PaperKit)</strong> runs 100% locally inside the user's browser. We do not operate any backend servers, and we do not collect, transmit, store, or share any personal data, credentials, browsing history, or article drafts. All Markdown parsing, image processing, 5:2 cover generation, and outline statistics happen strictly on your device. Preferences are stored locally via <code>chrome.storage.local</code> and browser <code>IndexedDB</code>, and draft content is sent solely to official <code>x.com</code> endpoints using your existing authenticated browser session when you initiate an import.
+      </p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p class="ft-copy">© 2026 轻章 PaperKit · <a href="./index.html">返回首页</a></p>
+    </div>
+  </footer>
+</body>
+</html>

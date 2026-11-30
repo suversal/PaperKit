@@ -1,0 +1,11 @@
+.DS_Store
+.playwright-cli/
+dist/
+output/
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+X MD *.md
+docs/fast-batch-import-research.md

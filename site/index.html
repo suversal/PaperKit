@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="zh-CN" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>轻章 PaperKit · 几秒排好一篇 X 深度长文</title>
+  <meta
+    name="description"
+    content="轻章 PaperKit 把本地 Markdown 一键带入 X 长文（X Articles）：粘贴或拖入即还原排版、多图并发直传、自动生成含章节概览的 5:2 专属封面，并内置单浮窗实时大纲。"
+  />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script>
+    (function (h) {
+      h.classList.replace('no-js', 'js');
+      var skip = location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      h.classList.add(skip ? 'no-intro' : 'locked');
+      if (skip) h.classList.add('entered');
+      function rescue() {
+        if (!h.classList.contains('ready')) h.classList.replace('js', 'no-js');
+        h.classList.add('entered', 'no-intro');
+        h.classList.remove('locked');
+      }
+      setTimeout(rescue, 5000);
+      addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'SCRIPT') rescue();
+      }, true);
+    })(document.documentElement);
+  </script>
+  <script src="./main.js" defer></script>
+</head>
+<body>
+
+  <!-- 开场流光边缘揭幕 -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro-bg"></div>
+    <div class="intro-center">
+      <img class="intro-icon" src="./icon-128.png" alt="" width="58" height="58" />
+      <p class="intro-host">轻章 PaperKit</p>
+      <p class="intro-status" id="intro-status">正在准备 X 长文排版引擎…</p>
+    </div>
+    <button class="intro-skip" id="intro-skip" type="button" tabindex="-1">跳过</button>
+  </div>
+  <canvas class="glow-canvas" id="glow" aria-hidden="true"></canvas>
+
+  <!-- 离开首屏后滑下的毛玻璃吸顶导航栏 -->
+  <nav class="localnav" id="localnav" aria-label="页面导航" inert>
+    <div class="ln-inner">
+      <a class="ln-brand" href="#top">
+        <img src="./icon-128.png" alt="" width="22" height="22" />
+        轻章 PaperKit
+      </a>
+      <div class="ln-links">
+        <a href="#compare-sec">前后对比</a>
+        <a href="#one-paste">一键导入</a>
+        <a href="#cover">5:2 概览封面</a>
+        <a href="#how-it-works">使用方式</a>
+        <a href="#privacy">隐私安全</a>
+        <a href="#faq">问答</a>
+        <a href="https://github.com/suversal/PaperKit" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+      <a class="ln-cta" href="#install">免费安装</a>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- 第一幕 · 首屏全屏驻留缩放舞台：往下滚动，全屏创作桌面收缩进一台精致显示器 -->
+    <section class="stage" id="top" aria-label="轻章 PaperKit">
+      <div class="stage-sticky">
+        <div class="device" id="device">
+          <div class="screen" id="screen">
+            <div class="wallpaper" aria-hidden="true"></div>
+
+            <header class="menubar">
+              <div class="mb-left">
+                <a class="mb-brand" href="#top">
+                  <img src="./icon-128.png" alt="" />
+                  轻章 PaperKit
+                </a>
+                <a href="#compare-sec">前后对比</a>
+                <a href="#one-paste">一键导入</a>
+                <a href="#cover">概览封面</a>
+                <a href="#how-it-works">使用方式</a>
+                <a href="#faq">问答</a>
+              </div>
+              <div class="mb-right">
+                <span class="mb-pill">X Articles Ready</span>
+                <span class="mb-clock" id="clock">周一 21:30</span>
+              </div>
+            </header>
+
+            <div class="hero">
+              <p class="hero-badge"><span class="dot"></span>Chrome 扩展 · 免费使用 · 本地零上传</p>
+              <h1 class="hero-title">轻章</h1>
+              <p class="hero-tag">写完 Markdown，几秒排好一篇 X 长文。</p>
+              <p class="hero-sub">
+                粘贴或拖入 <code>.md</code>，正文、原生表格、高清配图一次到位。<br />
+                自动生成含章节概览的 5:2 专属头图，单浮窗实时大纲随时巡检。
+              </p>
+              <div class="hero-ctas">
+                <a class="btn btn-primary" href="#install">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  免费安装扩展
+                </a>
+                <a class="btn btn-ghost" href="#how-it-works">探索使用方式</a>
+              </div>
+              <p class="hero-fine">支持 Chrome · Edge · Arc · Brave 等浏览器</p>
+            </div>
+
+            <!-- 左下角可自由拖拽的本地 Markdown 笔记小窗 -->
+            <div class="win win-md" data-drag aria-hidden="true">
+              <div class="win-bar">
+                <span class="lights"><i></i><i></i><i></i></span>
+                <span class="win-title">Obsidian — 深度复盘.md</span>
+              </div>
+              <div class="win-body md-code">
+                <p><span class="hl-h"># 2026 独立开发者工作流</span></p>
+                <p><span class="hl-dim">&gt; 约 3,498 字 · 4 个核心章节</span></p>
+                <p><span class="hl-h">## 一、为什么长文复利最高</span></p>
+                <p><span class="hl-img">![[架构全景图.png]]</span><span class="caret"></span></p>
+              </div>
+            </div>
+
+            <!-- 右下角可自由拖拽的轻章实时大纲浮窗 -->
+            <div class="win win-dock" data-drag aria-hidden="true">
+              <div class="wd-head">
+                <strong>大纲 · 3,498 字</strong>
+                <span class="wd-badge">导入</span>
+              </div>
+              <ul class="wd-list">
+                <li><span>文章封面 (5:2)</span><em class="wd-ok">已生成</em></li>
+                <li class="on"><span>一、为什么长文复利最高</span></li>
+                <li><span>二、本地文稿无缝衔接</span></li>
+                <li><span>三、发布前 10 秒巡检</span></li>
+              </ul>
+            </div>
+
+            <a class="scroll-cue" href="#highlights" aria-label="向下滚动">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <p class="stage-caption" id="stage-caption">
+          从本地 Markdown 到杂志级 X 长文，<br />粘贴一下就够了。
+        </p>
+      </div>
+    </section>
+
+    <!-- 第二幕 · 纯黑区：三大核心支柱数字卡 -->
+    <section class="sec sec-black" id="highlights">
+      <div class="wrap">
+        <h2 class="sec-head reveal">为什么是轻章。</h2>
+        <div class="pillars">
+          <a class="pillar pl-1 reveal" href="#one-paste">
+            <p class="pl-kicker">全格式并发引擎</p>
+            <p class="pl-num"><span>1</span><small>秒</small></p>
+            <p class="pl-title">粘贴即成稿</p>
+            <p class="pl-text">标题、粗斜体、原生表格、代码块与十几张本地配图，4 路并发高速直传。</p>
+            <span class="pl-more">了解导入体验</span>
+          </a>
+
+          <a class="pillar pl-2 reveal" href="#cover">
+            <p class="pl-kicker">专属宽画幅封面</p>
+            <p class="pl-num"><span>5:2</span></p>
+            <p class="pl-title">自带章节概览头图</p>
+            <p class="pl-text">自动提取标题、核心章节脉络与总字数，生成严丝合缝的 1500×600 杂志感封面。</p>
+            <span class="pl-more">预览三套主题</span>
+          </a>
+
+          <a class="pillar pl-3 reveal" href="#privacy">
+            <p class="pl-kicker">纯粹客户端架构</p>
+            <p class="pl-num"><span>0</span><small>上传</small></p>
+            <p class="pl-title">草稿只留在本机</p>
+            <p class="pl-text">无任何第三方服务器，无需注册额外账号，所有解析与画布渲染都在浏览器本地完成。</p>
+            <span class="pl-more">查看安全机制</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第三幕 · 深邃巨幕区：鼠标滑动前后对比大屏 -->
+    <section class="sec sec-deep" id="compare-sec">
+      <div class="wrap narrow center">
+        <p class="eyebrow blue reveal">所见即所得</p>
+        <h2 class="title reveal">凌乱源码进去，<br />精美长文出来。</h2>
+        <p class="lead reveal">
+          在 Obsidian、Notion 或 Typora 里怎么写，导入 X 长文后就怎么呈现。<strong>移动鼠标或拖动分割线，对比导入前后的真实变化。</strong>
+        </p>
+      </div>
+
+      <div class="wrap">
+        <div class="tv-stage reveal">
+          <div class="tv-glow" aria-hidden="true"></div>
+
+          <div
+            class="compare-frame"
+            id="compare"
+            role="slider"
+            tabindex="0"
+            aria-label="左右滑动对比原始 Markdown 与轻章 PaperKit 导入后的 X 长文效果"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="74"
+          >
+            <!-- 底层：导入前的杂乱源码与空白编辑器 -->
+            <div class="cmp-pane cmp-before">
+              <div class="raw-md-side">
+                <span class="raw-md-tag">导入前 · 原始 .md 源码</span>
+                <p># 2026 独立开发者 AI 工作流指南</p>
+                <p>&gt; [!TIP] 核心结论：把精力留给思考</p>
+                <p>## 一、为什么长文复利最高</p>
+                <p>相比短推文，**深度长文**更容易沉淀长期关注。</p>
+                <p>![[assets/workflow-chart.png]]</p>
+                <p>| 环节 | 手动搬运 | 轻章导入 |</p>
+                <p>| :--- | :--- | :--- |</p>
+                <p>| 传图与表格 | 25 分钟 | 几秒完成 |</p>
+              </div>
+              <div class="raw-broken-x">
+                <span class="raw-md-tag">传统手动粘贴到 X</span>
+                <div class="broken-cover-slot">缺少 5:2 头图（普通图片裁切变形）</div>
+                <p style="font-size: 13px;">❌ 本地图片路径失效，需在文件夹逐张翻找重传</p>
+                <p style="font-size: 13px;">❌ Markdown 表格变成一堆竖线符号</p>
+                <p style="font-size: 13px;">❌ 几千字长文没有目录，核对错漏靠狂滚鼠标</p>
+              </div>
+            </div>
+
+            <!-- 顶层滑窗：轻章一键导入后的 X 长文成品 -->
+            <div class="cmp-after-wrap">
+              <div class="cmp-after">
+                <div>
+                  <span class="after-tag">✦ 轻章 PaperKit 一键导入后</span>
+                  <div class="after-cover">
+                    <small>✦ ARTICLE OVERVIEW · 长文导览</small>
+                    <h4>2026 独立开发者 AI 工作流指南</h4>
+                    <p>01 长文复利 · 02 无缝排版 · 03 封面视觉 · 共 3,498 字（约 9 分钟）</p>
+                  </div>
+                  <h4 style="font-size: 16px; margin-bottom: 6px;">一、为什么长文依然是复利最高的内容形态</h4>
+                  <p style="font-size: 13px; color: #9ca3af;">相比碎片化短推文，<strong style="color: #fff;">深度长文</strong>更容易沉淀长期关注，所有表格与配图均已原样转入：</p>
+                  <table class="after-table">
+                    <thead>
+                      <tr><th>发布环节</th><th>传统手动搬运</th><th>轻章 PaperKit</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>10+ 张本地配图</td><td>逐张查找上传</td><td>4 路并发自动直传</td></tr>
+                      <tr><td>5:2 比例封面图</td><td>打开设计软件裁切</td><td>1 秒生成章节概览头图</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="after-dock-card">
+                  <div style="padding: 10px 12px; border-bottom: 1px solid #2f3336; display: flex; justify-content: space-between; align-items: center;">
+                    <strong>大纲 · 3,498 字</strong>
+                    <span style="background: #1d9bf0; color: #fff; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;">导入</span>
+                  </div>
+                  <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; color: #94a3b8;">
+                    <div style="display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid #26292e;">
+                      <span>文章封面</span><span style="color: #34d399;">已生成</span>
+                    </div>
+                    <div style="color: #fff; font-weight: 600; background: rgba(29,155,240,0.16); padding: 5px 8px; border-radius: 6px;">一、为什么长文复利最高</div>
+                    <div style="padding: 4px 8px;">二、本地 Markdown 无缝衔接</div>
+                    <div style="padding: 4px 8px;">三、5:2 概览封面提升点击</div>
+                    <div style="padding: 4px 8px;">四、发布前 10 秒大纲巡检</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cmp-divider" aria-hidden="true">
+              <span class="cmp-knob">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" />
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="tv-stand" aria-hidden="true"></div>
+
+          <div class="compare-legend">
+            <button type="button" class="replay-btn" id="replay-compare">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7" />
+                <path d="M3 3v6h6" />
+              </svg>
+              重播对比动效
+            </button>
+            <span class="compare-hint">在屏幕画面上左右移动鼠标或手指即可自由拉动对比</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第四幕 · 纯白区：繁琐步骤一笔划掉 -->
+    <section class="sec sec-white" id="one-paste">
+      <div class="wrap narrow center">
+        <p class="eyebrow purple reveal">告别重复劳动</p>
+        <h2 class="title reveal">以前折腾半小时，<br />现在只需粘贴一下。</h2>
+        <p class="lead reveal">
+          写长文最怕「写稿两小时，搬运排格式又花半小时」。<strong>轻章把所有机械琐事压缩成一次顺手的粘贴或拖入。</strong>
+        </p>
+      </div>
+
+      <div class="wrap">
+        <div class="nv">
+          <div class="nv-card nv-other reveal">
+            <p class="nv-head">以前手动发一篇 X 长文，往往要先</p>
+            <ol class="nv-list">
+              <li><span>逐段重新设置二级、三级标题与加粗引用</span></li>
+              <li><span>把 Markdown 表格截图或一行行手敲重排</span></li>
+              <li><span>去本地文件夹翻找十几张配图逐一上传等待</span></li>
+              <li><span>超过 5MB 的高清大图报错，还得先找工具压缩</span></li>
+              <li><span>打开设计软件裁切 1500×600 比例封面防变形</span></li>
+              <li><span>上下狂滚几千字正文检查有没有漏图或错行</span></li>
+            </ol>
+          </div>
+
+          <div class="nv-card nv-paperkit reveal">
+            <p class="nv-head">用轻章 PaperKit，只需</p>
+            <p class="nv-big">按下粘贴，<br />或者拖入文件。</p>
+            <div class="nv-keys" aria-hidden="true">
+              <kbd class="key">⌘</kbd>
+              <kbd class="key">V</kbd>
+            </div>
+            <p class="nv-path">同样支持 Windows Ctrl + V · 点选 .md · 整目录拖入</p>
+            <p class="nv-done">正文、图表与 5:2 封面全部就绪。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第五幕 · 浅灰区：随滚动 3D 仰角展开的 5:2 概览封面舞台 -->
+    <section class="sec sec-gray" id="cover">
+      <div class="wrap narrow center">
+        <p class="eyebrow amber reveal">5:2 章节概览封面</p>
+        <h2 class="title reveal">没有准备头图？<br />1 秒生成杂志级封面。</h2>
+        <p class="lead reveal">
+          X 长文信息流采用特殊的 <code>1500 × 600</code>（5:2）超宽画幅。轻章既能智能提取你的正文首图，也能<strong>自动读取文章标题、核心章节脉络与总字数，一键绘制带导览概览的高点击率封面。</strong>
+        </p>
+      </div>
+
+      <div class="wrap">
+        <div class="cover-showcase reveal">
+          <div class="seg" role="group" aria-label="选择封面配色主题">
+            <button type="button" data-cover-opt="midnight" aria-pressed="true">极夜黑金</button>
+            <button type="button" data-cover-opt="ocean" aria-pressed="false">深空蓝紫</button>
+            <button type="button" data-cover-opt="paper" aria-pressed="false">极简白昼</button>
+          </div>
+
+          <div class="cover-big-frame" id="cover-frame">
+            <div class="cover-canvas" id="cover-canvas" data-theme="midnight">
+              <span class="cc-pill">✦ ARTICLE OVERVIEW · 章节概览自动提取</span>
+              <h3>从零构建高转化独立产品：选题、研发与冷启动全复盘</h3>
+              <p class="cc-chapters">
+                01 真实痛点验证 · 02 最小闭环打磨 · 03 滚动叙事官网设计 · 04 首周自然增长拆解
+              </p>
+              <div class="cc-meta">
+                <span class="cc-bar"></span>
+                <span>共 4 个章节 · 4,820 字 · 预计阅读 12 分钟 · 1500 × 600 原生满幅</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="cover-note" id="cover-note" aria-live="polite">
+            极夜黑金：深邃蓝黑底色配琥珀金导览条，适合科技、AI 与深度商业复盘。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第六幕 · 纯黑电影级长滚动画卷：三步使用方式 (Sticky Scrollytelling) -->
+    <section class="story-sec" id="how-it-works">
+      <div class="wrap narrow center">
+        <p class="eyebrow grad-text reveal">简单三步上手</p>
+        <h2 class="title reveal">怎么使用？<br />顺滑得像原生自带。</h2>
+        <p class="lead reveal">向下滚动页面，跟随右侧工作台看看发布一篇深度长文有多轻松。</p>
+      </div>
+
+      <div class="story-track">
+        <!-- 左侧滚动步骤文案 -->
+        <div class="story-steps">
+          <article class="story-step active">
+            <span class="st-num">STEP 01 · 打开编辑页</span>
+            <h3>进入 X 长文后台，<br />助手浮窗自动就位。</h3>
+            <p>
+              打开 X 官方长文创作页新建或编辑草稿，右上角即刻浮现<strong>轻章 PaperKit</strong> 单体浮窗。如果你平时使用 Obsidian 等本地笔记软件写作，可在浮窗「⚙️ 设置」中关联一次图片文件夹，以后所有本地相对路径配图都会自动识别。
+            </p>
+            <span class="st-chip">入口：x.com/compose/articles</span>
+          </article>
+
+          <article class="story-step">
+            <span class="st-num">STEP 02 · 粘贴或拖入文稿</span>
+            <h3>一键导入 Markdown，<br />多图并发高速直传。</h3>
+            <p>
+              直接在编辑器按下 <strong>⌘V / Ctrl+V</strong> 粘贴文本，或把 <code>.md</code> 文件与图片文件夹直接拖入页面。内置 4 路并发传图与超大图无损瘦身引擎，标题、列表、提示块、代码块与原生表格几秒内自动写入云端草稿。
+            </p>
+            <span class="st-chip">支持粘贴 · 点选 .md · 拖拽文件夹</span>
+          </article>
+
+          <article class="story-step">
+            <span class="st-num">STEP 03 · 封面与大纲巡检</span>
+            <h3>生成概览封面、核对目录，<br />平时收起为一颗小圆球。</h3>
+            <p>
+              点一下「立即生成封面」即可换上带文章概览的 5:2 头图；点击右侧实时大纲可逐节平滑定位检查。想要沉浸码字时，点按右上角 <code>⌄</code> 即可将整个面板收拢为一颗 <strong>44px 可自由拖拽的圆形图标</strong>，绝不遮挡视线。
+            </p>
+            <span class="st-chip">点击右侧演示窗的 ⌄ 按钮试试收起效果 →</span>
+          </article>
+        </div>
+
+        <!-- 右侧固定视口联动大画幅 -->
+        <div class="story-sticky">
+          <div class="ss-bar">
+            <span class="lights"><i></i><i></i><i></i></span>
+            <span class="ss-url" id="story-url">x.com/compose/articles · 步骤 1：打开编辑页</span>
+            <span class="ss-bar-spacer" aria-hidden="true"></span>
+          </div>
+
+          <!-- 手机端快捷切换步骤条 -->
+          <div class="ss-mobile-tabs" role="tablist" aria-label="切换演示步骤">
+            <button type="button" class="on" data-step-btn="0">步骤 01</button>
+            <button type="button" data-step-btn="1">步骤 02</button>
+            <button type="button" data-step-btn="2">步骤 03</button>
+          </div>
+
+          <div class="ss-scenes">
+            <!-- Scene 1 -->
+            <div class="ss-scene active" data-scene="0">
+              <div class="sc1-box">
+                <div class="sc-editor-blank">
+                  <div style="height: 78px; border-radius: 10px; border: 1px dashed #2f3336; display: grid; place-items: center; color: #71767b; font-size: 12.5px;">
+                    + 添加封面照片或视频
+                  </div>
+                  <div style="font-size: 22px; font-weight: 800; color: #536471;">输入长文标题…</div>
+                  <div style="font-size: 14px; color: #536471;">开始撰写，或直接使用右侧轻章助手导入 Markdown 文稿…</div>
+                </div>
+
+                <div class="sc-dock-mini">
+                  <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #2f3336;">
+                    <strong style="font-size: 13px; color: #fff;">大纲 · 0 字</strong>
+                    <span style="background: #1d9bf0; color: #fff; padding: 3px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700;">导入</span>
+                  </div>
+                  <div style="margin-top: 12px; padding: 10px; border-radius: 10px; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.28); font-size: 12px; color: #bae6fd; line-height: 1.55;">
+                    ✓ 已记住本地笔记库：<br /><strong>Obsidian / 创作文稿库</strong><br />粘贴时将自动匹配本地配图
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Scene 2 -->
+            <div class="ss-scene" data-scene="1">
+              <div class="sc2-drop">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                  <img src="./icon-128.png" alt="" width="46" height="46" style="border-radius: 12px; flex: none;" />
+                  <div>
+                    <h4 style="font-size: 17px; color: #fff;">正在高速导入《AI 工作流指南.md》</h4>
+                    <p style="font-size: 12.5px; color: #94a3b8; margin-top: 2px;">4 路并发上传高清配图 (8/8) · 原生表格与代码块已转换</p>
+                  </div>
+                </div>
+
+                <div class="progress-bar">
+                  <div class="progress-fill"></div>
+                </div>
+
+                <div class="sc2-stats">
+                  <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.05); color: #e2e8f0;">
+                    <strong style="display: block; font-size: 17px; color: #38bdf8;">8 张</strong>本地配图自动匹配
+                  </div>
+                  <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.05); color: #e2e8f0;">
+                    <strong style="display: block; font-size: 17px; color: #fbbf24;">3 组</strong>原生数据表格还原
+                  </div>
+                  <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.05); color: #e2e8f0;">
+                    <strong style="display: block; font-size: 17px; color: #34d399;">已保存</strong>写入 X 云端草稿
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Scene 3 -->
+            <div class="ss-scene" data-scene="2">
+              <div class="sc3-layout">
+                <div class="sc3-editor-card">
+                  <div class="after-cover" style="margin-bottom: 4px;">
+                    <small>✦ 5:2 章节概览封面已应用</small>
+                    <h4>2026 独立开发者 AI 工作流指南</h4>
+                    <p>共 4 个章节 · 3,498 字 · 约 9 分钟读完</p>
+                  </div>
+                  <div style="font-size: 14px; font-weight: 700; color: #e7e9ea;">一、为什么长文复利最高</div>
+                  <div style="font-size: 12.5px; color: #8b98a5;">所有章节标题、高清插图与头图均已核对无误，随时可以点击右上角发布按钮。</div>
+                </div>
+
+                <!-- 可点击收起为 44px 圆形悬浮球 -->
+                <div class="sc3-dock-wrap">
+                  <button
+                    type="button"
+                    class="orb-demo-btn"
+                    id="sc3-orb"
+                    style="display: none;"
+                    title="点击重新展开浮窗"
+                  >
+                    <img src="./icon-128.png" alt="展开轻章浮窗" width="38" height="38" style="border-radius: 50%;" />
+                  </button>
+
+                  <div class="sc-dock-mini sc3-dock-panel" id="sc3-dock">
+                    <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid #2f3336;">
+                      <strong style="font-size: 12.5px; color: #fff;">大纲 · 9 分钟</strong>
+                      <button
+                        type="button"
+                        id="sc3-collapse"
+                        style="border: 1px solid #38bdf8; background: rgba(56,189,248,0.15); color: #7dd3fc; border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer;"
+                      >
+                        收起 ⌄
+                      </button>
+                    </div>
+                    <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #94a3b8;">
+                      <div style="color: #34d399;">✓ 5:2 封面 · 已设置</div>
+                      <div style="color: #fff; font-weight: 600;">一、为什么长文复利最高</div>
+                      <div>二、本地文稿无缝衔接</div>
+                      <div>三、封面视觉提升点击</div>
+                      <div>四、发布前 10 秒巡检</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第七幕 · 纯白区：隐私安全承诺 -->
+    <section class="sec sec-white" id="privacy">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow blue reveal">隐私与安全</p>
+          <h2 class="title reveal">你的未公开草稿，<br />只留在你的浏览器里。</h2>
+          <p class="lead reveal">
+            无账号体系，无云端中转服务器，不植入任何统计追踪代码。
+          </p>
+        </div>
+
+        <ul class="checks">
+          <li class="reveal">
+            <b>100% 本地解析与渲染</b>
+            Markdown 语法转换、图片体积压缩与 5:2 封面绘制全部在浏览器本地内存中完成。
+          </li>
+          <li class="reveal">
+            <b>直连官方草稿接口</b>
+            仅在你主动点击导入或更换封面时，通过你本人已登录的 X 会话直接保存至官方草稿箱。
+          </li>
+          <li class="reveal">
+            <b>最小化权限原则</b>
+            仅在 X 长文编辑页激活运行，不读取无关网页浏览记录，不收集任何个人身份数据。
+          </li>
+          <li class="reveal">
+            <b>公开透明的隐私政策</b>
+            完整权限用途可随时查阅我们的 <a href="./privacy.html" style="color: #0066cc; text-decoration: underline;">隐私权政策页面</a>。
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 第八幕 · 纯黑旋转流光环绕安装卡 -->
+    <section class="sec sec-black" id="install">
+      <div class="wrap">
+        <div class="dl reveal">
+          <div class="dl-ring" aria-hidden="true"></div>
+
+          <div class="dl-inner">
+            <div class="dl-main">
+              <img class="dl-icon" src="./icon-128.png" alt="轻章 PaperKit 图标" width="88" height="88" />
+              <h2 class="dl-title">轻章 PaperKit</h2>
+              <p class="dl-ver">v1.0 正式版 · 开源免费使用</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                <a
+                  class="btn btn-primary btn-lg"
+                  href="https://github.com/suversal/PaperKit/releases"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  下载离线安装包 (GitHub)
+                </a>
+                <a
+                  class="btn btn-ghost btn-lg"
+                  href="https://github.com/suversal/PaperKit"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  查看开源仓库 ›
+                </a>
+              </div>
+            </div>
+
+            <ol class="dl-steps">
+              <li class="reveal">
+                <i>1</i>
+                <span>本地离线安装：在浏览器地址栏输入 <code>chrome://extensions</code> 回车打开扩展管理页。</span>
+              </li>
+              <li class="reveal">
+                <i>2</i>
+                <span>开启页面右上角的<strong>「开发者模式」</strong>开关。</span>
+              </li>
+              <li class="reveal">
+                <i>3</i>
+                <span>点击左上角<strong>「加载已解压的扩展程序」</strong>，选择项目中的 <code>extension</code> 文件夹即可立即启用。</span>
+              </li>
+            </ol>
+          </div>
+
+          <div class="dl-meta">
+            兼容 Google Chrome、Microsoft Edge、Arc、Brave 等所有主流 Chromium 内核桌面浏览器 · 打开 <code>x.com/compose/articles</code> 即刻体验。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第九幕 · 纯白区：常见问题问答 -->
+    <section class="sec sec-white" id="faq">
+      <div class="wrap narrow">
+        <h2 class="title center reveal">常见问题</h2>
+        <div class="faq">
+          <details class="reveal">
+            <summary>支持从 Obsidian、Notion、Typora 导入吗？</summary>
+            <p>完全支持。只要复制或导出为标准 Markdown（.md）文本即可识别；针对 Obsidian 常用的双链图片语法与提示块（Callout）也做了原生兼容。</p>
+          </details>
+          <details class="reveal">
+            <summary>文稿里的本地相对路径图片，怎么自动识别上传？</summary>
+            <p>你可以在右上角轻章浮窗的「⚙️ 设置」中点一次「关联图片目录」授权你的笔记文件夹，之后每次直接粘贴文字就会自动找到对应图片；或者把 .md 文件连同图片文件夹一起拖进编辑页即可。</p>
+          </details>
+          <details class="reveal">
+            <summary>导入含多张配图的文章后，为什么要刷新一次页面？</summary>
+            <p>为确保十几张高清图片能高速并发写入 X 云端草稿且不卡死编辑器，插件会先在后台完成图片上传与正文保存，刷新后 X 编辑器即可完整加载全部高清原图。你也可以在设置中勾选「导入含图文章后自动刷新加载图片」，全程自动完成。</p>
+          </details>
+          <details class="reveal">
+            <summary>已设置过封面的草稿，还能重新生成或替换封面吗？</summary>
+            <p>可以。打开浮窗中的封面面板，随时可以切换「极夜黑金 / 深空蓝紫 / 极简白昼」重新生成 5:2 章节概览封面，或上传新的本地图片一键替换旧封面。</p>
+          </details>
+          <details class="reveal">
+            <summary>轻章 PaperKit 收费吗？</summary>
+            <p>免费安装使用，没有任何字数或导出次数限制。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="ft-top">
+        <a class="ln-brand" href="#top" style="color: var(--ink);">
+          <img src="./icon-128.png" alt="" width="22" height="22" />
+          轻章 PaperKit
+        </a>
+        <a class="ft-dl" href="#install">免费安装扩展</a>
+      </div>
+      <p class="ft-legal">
+        轻章 PaperKit 是独立开发的第三方创作者效率扩展，与 X Corp. 没有关联，也未获其官方背书。X 是 X Corp. 的注册商标。
+      </p>
+      <p class="ft-copy">
+        © 2026 轻章 PaperKit · <a href="https://github.com/suversal/PaperKit" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="./privacy.html">隐私权政策 (Privacy Policy)</a> · <a href="#how-it-works">使用指南</a>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>
