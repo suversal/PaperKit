@@ -12,6 +12,7 @@
   </p>
 
   <p>
+    <a href="https://paperkit.suversal.com"><img src="https://img.shields.io/badge/website-paperkit.suversal.com-0ea5e9?style=flat-square" alt="Official Website" /></a>
     <a href="https://github.com/suversal/PaperKit/releases"><img src="https://img.shields.io/badge/version-v1.0.0-1d9bf0?style=flat-square" alt="Version 1.0.0" /></a>
     <img src="https://img.shields.io/badge/Chrome_Extension-Manifest_V3-38bdf8?style=flat-square" alt="Manifest V3" />
     <img src="https://img.shields.io/badge/privacy-100%25_Local_Zero_Server-10b981?style=flat-square" alt="100% Local" />
@@ -19,12 +20,13 @@
   </p>
 
   <p>
+    <a href="https://paperkit.suversal.com"><strong>🌐 产品官网</strong></a> ·
     <a href="#-安装方式">安装指南</a> ·
     <a href="#-三步使用教程">使用教程</a> ·
     <a href="#-核心亮点">核心功能</a> ·
     <a href="#-markdown-语法支持矩阵">语法矩阵</a> ·
     <a href="#-本地开发与测试">开发与测试</a> ·
-    <a href="./PRIVACY.md">隐私政策</a>
+    <a href="https://paperkit.suversal.com/privacy.html">隐私政策</a>
   </p>
 </div>
 

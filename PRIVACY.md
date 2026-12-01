@@ -27,7 +27,9 @@
 - 扩展内所有第三方开源库（`marked`、`js-yaml`）均完整打包在本地扩展包内，无任何远程代码加载或第三方统计 SDK。
 
 ### 5. 联系方式
-如对本隐私政策有任何疑问，请通过 GitHub Issues 与我们联系：  
+如对本隐私政策有任何疑问，请通过官网或 GitHub Issues 与我们联系：  
+- 产品官网：<https://paperkit.suversal.com>  
+- 在线隐私政策：<https://paperkit.suversal.com/privacy.html>  
 - 项目主页：<https://github.com/suversal/PaperKit>  
 - 问题反馈：<https://github.com/suversal/PaperKit/issues>
 
@@ -55,5 +57,7 @@ Every permission requested in `manifest.json` serves the single purpose of impor
 - All parsing libraries (`marked`, `js-yaml`) are bundled locally inside the extension package with zero remote code execution.
 
 ### 5. Contact
-If you have questions regarding this Privacy Policy, please reach out via GitHub:  
+If you have questions regarding this Privacy Policy, please reach out via our official website or GitHub:  
+- Official Website: <https://paperkit.suversal.com>  
+- Online Privacy Policy: <https://paperkit.suversal.com/privacy.html>  
 - Repository: <https://github.com/suversal/PaperKit>

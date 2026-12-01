@@ -8,13 +8,22 @@
     name="description"
     content="轻章 PaperKit 把本地 Markdown 一键带入 X 长文（X Articles）：粘贴或拖入即还原排版、多图并发直传、自动生成含章节概览的 5:2 专属封面，并内置单浮窗实时大纲。"
   />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#050a16" />
+  <link rel="canonical" href="https://paperkit.suversal.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://paperkit.suversal.com/" />
+  <meta property="og:title" content="轻章 PaperKit · 几秒排好一篇 X 深度长文" />
+  <meta property="og:description" content="一键导入 Markdown 与高清配图、原生表格、代码块，自动生成含章节概览的 5:2 专属头图，内置单浮窗实时目录大纲。" />
+  <meta property="og:image" content="https://paperkit.suversal.com/icon-128.png" />
+  <meta name="twitter:card" content="summary" />
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script>
     (function (h) {
       h.classList.replace('no-js', 'js');
-      var skip = location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var skip =
+        location.hash.length > 1 ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches;
       h.classList.add(skip ? 'no-intro' : 'locked');
       if (skip) h.classList.add('entered');
       function rescue() {
@@ -88,6 +97,7 @@
               <div class="mb-right">
                 <span class="mb-pill">X Articles Ready</span>
                 <span class="mb-clock" id="clock">周一 21:30</span>
+                <a class="mb-mobile-cta" href="#install">免费安装</a>
               </div>
             </header>
 

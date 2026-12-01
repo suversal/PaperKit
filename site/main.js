@@ -11,7 +11,7 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(pointer: coarse)').matches;
 
-  const cornerRadius = () => (coarse ? Math.min(40, innerWidth * 0.09) : 18);
+  const cornerRadius = () => (coarse ? 26 : 18);
   root.style.setProperty('--r', cornerRadius() + 'px');
 
   /* ================= 1. 开场流光跑边动画 (EdgeGlow Intro) ================= */
@@ -53,13 +53,14 @@
     let W = 0, H = 0, dpr = 1, path = null, segs = [], total = 0;
 
     function layout() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
       W = innerWidth;
       H = innerHeight;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
-      const inset = 1.5;
-      const r = Math.max(0, Math.min(cornerRadius() - inset, W / 2 - inset, H / 2 - inset));
+      const inset = coarse ? 2.5 : 1.5;
+      const introR = coarse ? 16 : cornerRadius();
+      const r = Math.max(0, Math.min(introR - inset, W / 2 - inset, H / 2 - inset));
       const l = inset, t = inset, rt = W - inset, b = H - inset;
       segs = [
         ['L', W / 2, t, rt - r, t],
@@ -265,6 +266,30 @@
   let scale = 1;
   let ticking = false;
   let navShown = null;
+  let coverVisible = true;
+  let storyVisible = true;
+  let cachedW = 0;
+  let cachedVh = innerHeight;
+  let cachedStageRange = 1;
+  let lastFrameP = -1;
+
+  function measureViewportMetrics() {
+    cachedW = innerWidth;
+    // 用 sticky 容器高度而非 innerHeight，避免手机浏览器地址栏收放引起滚动画面跳动
+    cachedVh = (sticky && sticky.clientHeight) || innerHeight;
+    cachedStageRange = stageEl ? Math.max(1, stageEl.offsetHeight - cachedVh) : 1;
+  }
+  measureViewportMetrics();
+
+  if ('IntersectionObserver' in window) {
+    if (coverFrame) {
+      new IntersectionObserver(([en]) => { coverVisible = en.isIntersecting; }, { rootMargin: '120px 0px' }).observe(coverFrame);
+    }
+    const storySec = $('#how-it-works');
+    if (storySec) {
+      new IntersectionObserver(([en]) => { storyVisible = en.isIntersecting; }, { rootMargin: '120px 0px' }).observe(storySec);
+    }
+  }
 
   function showNav(on) {
     if (!nav || on === navShown) return;
@@ -273,19 +298,16 @@
     nav.inert = !on;
   }
 
-  const TARGET_RATIO = 16 / 10;
-  function targetDeviceSize(w, h) {
-    if (h / w >= 1.45) return [w, h];
-    return w / h > TARGET_RATIO ? [h * TARGET_RATIO, h] : [w, w / TARGET_RATIO];
-  }
-
   const STORY_URLS = [
     'x.com/compose/articles · 步骤 1：打开编辑页',
     'x.com/compose/articles/edit · 步骤 2：导入文稿与配图',
     'x.com/compose/articles/edit · 步骤 3：封面与大纲巡检',
   ];
 
+  let lastStoryIdx = 0;
   function setActiveStoryStep(idx) {
+    if (idx === lastStoryIdx) return;
+    lastStoryIdx = idx;
     storySteps.forEach((el, i) => el.classList.toggle('active', i === idx));
     storyScenes.forEach((el, i) => el.classList.toggle('active', i === idx));
     mobileStepBtns.forEach((btn, i) => btn.classList.toggle('on', i === idx));
@@ -295,62 +317,66 @@
   function onFrameScroll() {
     ticking = false;
     const y = scrollY;
-    const vh = innerHeight;
+    const w = cachedW;
+    const vh = cachedVh;
+    const isMobile = w <= 768;
 
-    // A) 首屏全屏收缩回金属显示器外框
-    if (stageEl && sticky && device) {
-      const range = Math.max(1, stageEl.offsetHeight - vh);
-      if (reduced) {
-        showNav(y > vh * 0.65);
-      } else {
-        const p = clamp(y / (range * 0.78));
-        const e = easeInOut(p);
-        const sw = sticky.clientWidth;
-        const sh = sticky.clientHeight;
-        const [fw, fh] = targetDeviceSize(sw, sh);
-        const isTall = fw === sw && fh === sh;
-
-        device.style.width = isTall ? '' : `${(100 + ((fw / sw) * 100 - 100) * e).toFixed(3)}%`;
-        device.style.height = isTall ? '' : `${(100 + ((fh / sh) * 100 - 100) * e).toFixed(3)}%`;
-        const endScale = isTall ? 0.76 : 0.72;
-        scale = 1 - (1 - endScale) * e;
-        device.style.transform = `translate3d(0, ${(-e * vh * 0.046).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-
-        if (caption) {
-          const c = clamp((p - 0.58) / 0.3);
-          caption.style.opacity = c.toFixed(3);
-          caption.style.transform = `translateY(${((1 - c) * 18).toFixed(1)}px)`;
-        }
-        if (cue) cue.style.opacity = (1 - clamp(p * 9)).toFixed(3);
-        showNav(sw <= 720 ? y > range * 0.85 : p > 0.52 || y > range);
-      }
-    }
-
-    // B) 5:2 概览封面画框随滚动仰角展开 (3D Tilt-Up)
-    if (coverFrame && !reduced) {
-      const rect = coverFrame.getBoundingClientRect();
-      const progress = clamp((vh - rect.top) / (vh * 0.82));
-      const ep = easeOut(progress);
-      const deg = (1 - ep) * 15;
-      const sc = 0.9 + 0.1 * ep;
-      coverFrame.style.transform = `rotateX(${deg.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-    }
-
-    // C) 三步上手 Scrollytelling：根据滚动位置切换右侧固定演示大屏
-    if (storySteps.length && storyScenes.length && innerWidth > 920) {
-      let activeIdx = 0;
+    // 1) 先读取必要的视口内位置（手机端跳过 3D 仰角测量，保持零重排 120Hz）
+    const coverRect = !isMobile && !reduced && coverFrame && coverVisible ? coverFrame.getBoundingClientRect() : null;
+    let nextStoryIdx = -1;
+    if (w > 920 && storyVisible && storySteps.length && storyScenes.length) {
       let bestDist = Infinity;
       const mid = vh * 0.48;
       storySteps.forEach((stepEl, idx) => {
         const r = stepEl.getBoundingClientRect();
-        const center = (r.top + r.bottom) / 2;
-        const dist = Math.abs(center - mid);
+        const dist = Math.abs((r.top + r.bottom) / 2 - mid);
         if (dist < bestDist) {
           bestDist = dist;
-          activeIdx = idx;
+          nextStoryIdx = idx;
         }
       });
-      setActiveStoryStep(activeIdx);
+    }
+
+    // 2) 首屏全屏收缩进金属外框（电脑 + 手机双端均运行纯 GPU 缩放；未滚动时 frameP=0 无四角黑缺口）
+    if (stageEl && sticky && device) {
+      if (reduced) {
+        showNav(y > vh * 0.65);
+      } else if (y <= cachedStageRange + vh) {
+        const p = clamp(y / (cachedStageRange * 0.78));
+        const e = easeInOut(p);
+        const frameP = Math.round(clamp(p / 0.22) * 1000) / 1000;
+        const endScale = isMobile ? 0.76 : 0.72;
+        scale = 1 - (1 - endScale) * e;
+
+        if (frameP !== lastFrameP) {
+          lastFrameP = frameP;
+          device.style.setProperty('--frame-p', String(frameP));
+        }
+        device.style.transform = `translate3d(0, ${(-e * vh * (isMobile ? 0.05 : 0.044)).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        if (!isMobile) device.classList.toggle('shrunk', p > 0.38 && w < 1260);
+
+        if (caption) {
+          const c = clamp((p - 0.56) / 0.32);
+          caption.style.opacity = c.toFixed(3);
+          caption.style.transform = `translate3d(0, ${((1 - c) * 18).toFixed(1)}px, 0)`;
+        }
+        if (cue) cue.style.opacity = (1 - clamp(p * 9)).toFixed(3);
+        showNav(isMobile ? y > cachedStageRange * 0.88 : p > 0.52 || y > cachedStageRange);
+      } else {
+        showNav(true);
+      }
+    }
+
+    if (coverRect) {
+      const progress = clamp((vh - coverRect.top) / (vh * 0.82));
+      const ep = easeOut(progress);
+      const deg = (1 - ep) * 14;
+      const sc = 0.91 + 0.09 * ep;
+      coverFrame.style.transform = `rotateX(${deg.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    }
+
+    if (nextStoryIdx >= 0) {
+      setActiveStoryStep(nextStoryIdx);
     }
   }
 
@@ -362,7 +388,11 @@
   };
   addEventListener('scroll', requestScrollTick, { passive: true });
   addEventListener('resize', () => {
-    root.style.setProperty('--r', cornerRadius() + 'px');
+    // 手机浏览器仅地址栏伸缩（宽度未变）时不重算缓存高度，彻底消除滑动跳帧
+    if (innerWidth !== cachedW || innerWidth > 768) {
+      root.style.setProperty('--r', cornerRadius() + 'px');
+      measureViewportMetrics();
+    }
     requestScrollTick();
   });
   addEventListener('paperkit:entered', requestScrollTick);

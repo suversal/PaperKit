@@ -7,7 +7,7 @@
     "type": "git",
     "url": "https://github.com/suversal/PaperKit.git"
   },
-  "homepage": "https://github.com/suversal/PaperKit",
+  "homepage": "https://paperkit.suversal.com",
   "license": "MIT",
   "scripts": {
     "test": "node tests/image-import.js",
