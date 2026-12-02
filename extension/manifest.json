@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "轻章 PaperKit — X 长文排版、封面生成与大纲",
   "short_name": "轻章 PaperKit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "homepage_url": "https://paperkit.suversal.com",
   "minimum_chrome_version": "114",
   "description": "专为 X Articles 打造的长文创作工作台：支持 Markdown 原样高速成稿、自动生成带章节与字数概览的 5:2 文章封面、实时大纲导览、本地素材库关联及原生表格转换。",

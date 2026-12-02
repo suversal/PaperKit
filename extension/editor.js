@@ -35,6 +35,8 @@
       region.querySelector('textarea[name="文章标题"], textarea[name="Article Title"]') ||
       region.querySelector('input[name="文章标题"], input[name="Article Title"]') ||
       region.querySelector('textarea[placeholder*="标题"], textarea[placeholder*="Title" i]') ||
+      region.querySelector('input[placeholder*="标题"], input[placeholder*="Title" i]') ||
+      region.querySelector('[data-testid*="article-title" i] textarea, [data-testid*="article-title" i] input') ||
       region.querySelector("textarea[placeholder][maxlength]")
     );
   }

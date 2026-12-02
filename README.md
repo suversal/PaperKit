@@ -14,7 +14,7 @@
   <p>
     <a href="https://chromewebstore.google.com/detail/hjcilioalnnnfcfgpinlafklpdahknpj"><img src="https://img.shields.io/badge/Chrome_Web_Store-免费安装-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store" /></a>
     <a href="https://paperkit.suversal.com"><img src="https://img.shields.io/badge/website-paperkit.suversal.com-0ea5e9?style=flat-square" alt="Official Website" /></a>
-    <a href="https://github.com/suversal/PaperKit/releases"><img src="https://img.shields.io/badge/version-v1.0.0-1d9bf0?style=flat-square" alt="Version 1.0.0" /></a>
+    <a href="https://github.com/suversal/PaperKit/releases"><img src="https://img.shields.io/badge/version-v1.0.1-1d9bf0?style=flat-square" alt="Version 1.0.1" /></a>
     <img src="https://img.shields.io/badge/privacy-100%25_Local_Zero_Server-10b981?style=flat-square" alt="100% Local" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square" alt="MIT License" /></a>
   </p>

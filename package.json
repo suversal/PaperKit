@@ -1,6 +1,6 @@
 {
   "name": "paperkit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "轻章 PaperKit — X 长文（X Articles）Markdown 一键排版、5:2 章节概览封面生成与实时大纲 Chrome 扩展",
   "repository": {

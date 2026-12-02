@@ -55,7 +55,25 @@
           db.createObjectStore(VAULT_STORE_NAME);
         }
       };
-      req.onsuccess = () => finish(resolve, req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            // Ignore close errors.
+          }
+        };
+        if (settled) {
+          try {
+            db.close();
+          } catch {
+            // Ignore close errors.
+          }
+          return;
+        }
+        finish(resolve, db);
+      };
       req.onerror = () => finish(reject, req.error || new Error("IndexedDB open failed"));
       req.onblocked = () => finish(reject, new Error("IndexedDB open blocked"));
     });
