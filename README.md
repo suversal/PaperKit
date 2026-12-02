@@ -12,16 +12,16 @@
   </p>
 
   <p>
+    <a href="https://chromewebstore.google.com/detail/hjcilioalnnnfcfgpinlafklpdahknpj"><img src="https://img.shields.io/badge/Chrome_Web_Store-免费安装-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store" /></a>
     <a href="https://paperkit.suversal.com"><img src="https://img.shields.io/badge/website-paperkit.suversal.com-0ea5e9?style=flat-square" alt="Official Website" /></a>
     <a href="https://github.com/suversal/PaperKit/releases"><img src="https://img.shields.io/badge/version-v1.0.0-1d9bf0?style=flat-square" alt="Version 1.0.0" /></a>
-    <img src="https://img.shields.io/badge/Chrome_Extension-Manifest_V3-38bdf8?style=flat-square" alt="Manifest V3" />
     <img src="https://img.shields.io/badge/privacy-100%25_Local_Zero_Server-10b981?style=flat-square" alt="100% Local" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square" alt="MIT License" /></a>
   </p>
 
   <p>
+    <a href="https://chromewebstore.google.com/detail/hjcilioalnnnfcfgpinlafklpdahknpj"><strong>🚀 Chrome 商店一键安装</strong></a> ·
     <a href="https://paperkit.suversal.com"><strong>🌐 产品官网</strong></a> ·
-    <a href="#-安装方式">安装指南</a> ·
     <a href="#-三步使用教程">使用教程</a> ·
     <a href="#-核心亮点">核心功能</a> ·
     <a href="#-markdown-语法支持矩阵">语法矩阵</a> ·
@@ -90,13 +90,16 @@ X 官方长文头图采用特殊的 `1500 × 600`（`5:2`）宽画幅比例。**
 
 兼容 **Google Chrome**、**Microsoft Edge**、**Arc**、**Brave** 等 Chromium 内核桌面浏览器（建议版本 `>= 114`）。
 
-### 方式一：下载 Release 压缩包安装（推荐普通用户）
+### 方式一：Chrome 应用商店一键安装（最推荐 · 自动更新）
+直接打开 [**Chrome 应用商店 — 轻章 PaperKit**](https://chromewebstore.google.com/detail/hjcilioalnnnfcfgpinlafklpdahknpj)，点击右上角 **「添加至 Chrome」** 即可一键完成安装，后续新版本会自动静默升级。
+
+### 方式二：下载 Release 离线包安装（适合不便访问商店的环境）
 1. 前往本仓库 [**Releases 页面**](https://github.com/suversal/PaperKit/releases) 下载最新版本的压缩包并解压到本地固定文件夹。
 2. 在浏览器地址栏输入 `chrome://extensions` 并回车打开扩展管理页。
 3. 开启页面右上角的 **「开发者模式」** 开关。
 4. 点击左上角 **「加载已解压的扩展程序」**，选择解压后的文件夹（内含 `manifest.json` 的目录）即可完成安装。
 
-### 方式二：克隆源码安装（适合开发者）
+### 方式三：克隆源码安装（适合开发者）
 ```bash
 git clone https://github.com/suversal/PaperKit.git
 ```
