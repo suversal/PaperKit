@@ -1,14 +1,27 @@
 "use strict";
 
+if (typeof importScripts === "function") {
+  importScripts("i18n.js");
+}
+
 const ARTICLE_PATH_RE = /^\/compose\/articles(?:\/edit\/\d+)?\/?$/u;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const SETTINGS_KEY = "xmd:settings:v2";
 
 const DEFAULT_SETTINGS = {
+  language: "auto",           // "auto" | "zh-CN" | "en"
   tableMode: "native",        // "native" | "image"
   coverMode: "frontmatter",   // "frontmatter" | "first-image" | "none"
-  autoCropCover: true         // Auto-confirm X's default cover crop dialog
+  autoCropCover: true,        // Auto-confirm X's default cover crop dialog
+  inlineCodeBold: true        // Strip backticks and bold inline code spans
 };
+
+const t = (key, vars) => (globalThis.xMdI18n ? globalThis.xMdI18n.t(key, vars) : key);
+
+async function syncLanguageFromStorage() {
+  const stored = (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY];
+  globalThis.xMdI18n?.setLanguage(stored?.language || "auto");
+}
 
 function isPrivateIpv4(host) {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host);
@@ -47,7 +60,7 @@ function assertPublicHttpUrl(raw) {
   try {
     parsed = new URL(raw);
   } catch {
-    throw new Error("外链图片地址无效。");
+    throw new Error(t("bg.invalidUrl"));
   }
   const host = parsed.hostname.toLowerCase();
   if (
@@ -61,7 +74,7 @@ function assertPublicHttpUrl(raw) {
     isPrivateIpv4(host) ||
     isPrivateIpv6(host)
   ) {
-    throw new Error("仅支持公开的 HTTP(S) 外链图片地址。");
+    throw new Error(t("bg.publicHttpOnly"));
   }
   return parsed;
 }
@@ -78,18 +91,18 @@ async function downloadRemoteImage(rawUrl) {
       signal: AbortSignal.timeout(25000)
     });
   } catch (error) {
-    throw new Error(`下载外链图片失败（${initialUrl.hostname}）：${error.message || "网络异常"}`);
+    throw new Error(t("bg.downloadFailed", { host: initialUrl.hostname, msg: error.message || t("bg.networkError") }));
   }
 
   if (response.url) {
     assertPublicHttpUrl(response.url);
   }
   if (!response.ok || !response.body) {
-    throw new Error(`图床 ${initialUrl.hostname} 返回 HTTP ${response.status}。`);
+    throw new Error(t("bg.httpError", { host: initialUrl.hostname, status: response.status }));
   }
   const declaredLen = Number(response.headers.get("content-length") || 0);
   if (declaredLen > MAX_IMAGE_BYTES) {
-    throw new Error(`外链图片超过 20 MB（${initialUrl.hostname}）。`);
+    throw new Error(t("bg.remoteTooLarge", { host: initialUrl.hostname }));
   }
 
   const reader = response.body.getReader();
@@ -101,7 +114,7 @@ async function downloadRemoteImage(rawUrl) {
       if (done) break;
       total += value.byteLength;
       if (total > MAX_IMAGE_BYTES) {
-        throw new Error(`外链图片超过 20 MB（${initialUrl.hostname}）。`);
+        throw new Error(t("bg.remoteTooLarge", { host: initialUrl.hostname }));
       }
       chunks.push(value);
     }
@@ -130,6 +143,7 @@ async function downloadRemoteImage(rawUrl) {
 }
 
 async function handleMessage(message) {
+  await syncLanguageFromStorage();
   switch (message.action) {
     case "image":
       return downloadRemoteImage(message.url);
@@ -145,10 +159,11 @@ async function handleMessage(message) {
         ...(message.settings && typeof message.settings === "object" ? message.settings : {})
       };
       await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+      globalThis.xMdI18n?.setLanguage(next.language || "auto");
       return next;
     }
     default:
-      throw new Error(`未知扩展请求：${message.action}`);
+      throw new Error(t("bg.unknownAction", { action: message.action }));
   }
 }
 
@@ -164,7 +179,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
   handleMessage(message).then(
     (result) => respond({ result }),
-    (error) => respond({ error: error?.message || "扩展处理异常" })
+    (error) => respond({ error: error?.message || t("bg.handlerError") })
   );
   return true;
 });

@@ -2,6 +2,7 @@
   "use strict";
 
   const api = (globalThis.xMd = globalThis.xMd || {});
+  const t = (key, vars) => (globalThis.xMdI18n ? globalThis.xMdI18n.t(key, vars) : key);
   const MAX_BYTES = 20 * 1024 * 1024;
   const MAX_DIMENSION = 8192;
   const MAX_PIXELS = 32 * 1024 * 1024;
@@ -19,15 +20,15 @@
 
   async function request(action, details = {}) {
     if (!globalThis.chrome?.runtime?.sendMessage) {
-      throw new Error("扩展后台未连接。");
+      throw new Error(t("media.bgDisconnected"));
     }
     let response;
     try {
       response = await chrome.runtime.sendMessage({ source: "x-md", action, ...details });
     } catch {
-      throw new Error("扩展已更新或连接断开，请刷新当前 X 页面后重试。");
+      throw new Error(t("media.bgReload"));
     }
-    if (!response) throw new Error("扩展后台未响应，请刷新页面后重试。");
+    if (!response) throw new Error(t("media.bgNoResponse"));
     if (response.error) throw new Error(response.error);
     return response.result;
   }
@@ -121,7 +122,7 @@
 
   async function getVaultStatus() {
     if (fallbackDirEntries.length) {
-      return { bound: true, name: fallbackDirName || "已选目录", granted: true, mode: "files" };
+      return { bound: true, name: fallbackDirName || t("media.selectedDir"), granted: true, mode: "files" };
     }
     const handle = await loadStoredVaultHandle();
     if (!handle) return { bound: false, name: "", granted: false, mode: "none" };
@@ -133,7 +134,7 @@
     }
     return {
       bound: true,
-      name: handle.name || "素材目录",
+      name: handle.name || t("media.assetsDir"),
       granted: perm === "granted",
       mode: "handle"
     };
@@ -171,7 +172,7 @@
 
   function setFallbackDirectoryFiles(files) {
     const list = [...(files || [])];
-    fallbackDirName = list[0]?.webkitRelativePath?.split("/")[0] || "已选目录";
+    fallbackDirName = list[0]?.webkitRelativePath?.split("/")[0] || t("media.selectedDir");
     fallbackDirEntries = list.map((file) => {
       const full = (file.webkitRelativePath || file.name).replace(/\\/gu, "/").normalize("NFC");
       const slash = full.indexOf("/");
@@ -284,7 +285,7 @@
     // Strip query/hash parameters sometimes appended to local markdown image paths (e.g. pic.png?raw=1)
     decoded = decoded.split(/[?#]/u, 1)[0];
     if (/^(?:[a-z]+:)/iu.test(decoded) || decoded.includes("\0")) {
-      throw new Error(`不支持的图片路径：${rawHref}`);
+      throw new Error(t("media.unsupportedPath", { href: rawHref }));
     }
     const isRootRelative = decoded.startsWith("/") || decoded.startsWith("\\");
     const parts = isRootRelative ? [] : [...baseSegments];
@@ -411,7 +412,7 @@
         perm = "prompt";
       }
       if (perm !== "granted") {
-        const err = new Error(`需要恢复读取已绑定目录「${vaultHandle.name}」的权限`);
+        const err = new Error(t("media.vaultPerm", { name: vaultHandle.name }));
         err.code = "VAULT_PERMISSION_NEEDED";
         err.vaultName = vaultHandle.name;
         throw err;
@@ -437,7 +438,7 @@
       }
     }
 
-    const err = new Error(`找不到本地图片：${imgBlock.href}`);
+    const err = new Error(t("media.localNotFound", { href: imgBlock.href }));
     err.code = vaultHandle || fallbackDirEntries.length ? "LOCAL_ASSET_NOT_FOUND" : "NO_VAULT_BOUND";
     err.href = imgBlock.href;
     throw err;
@@ -474,15 +475,15 @@
       doc.doctype ||
       doc.querySelector("parsererror, script, foreignObject")
     ) {
-      throw new Error("SVG 文件无效或包含不支持的脚本元素。");
+      throw new Error(t("media.svgInvalid"));
     }
   }
 
   function canvasToFile(canvas, name) {
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {
-        if (!blob) return reject(new Error("无法将图片转换为 PNG。"));
-        if (blob.size > MAX_BYTES) return reject(new Error("转换后的 PNG 超过 20 MB，请适当压缩原图。"));
+        if (!blob) return reject(new Error(t("media.pngConvertFailed")));
+        if (blob.size > MAX_BYTES) return reject(new Error(t("media.pngTooLarge")));
         resolve(new File([blob], name, { type: "image/png" }));
       }, "image/png");
     });
@@ -510,18 +511,18 @@
       };
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error(`图片无法解码（${file.name}），请确认文件未损坏。`);
+      throw new Error(t("media.decodeFailed", { name: file.name }));
     }
   }
 
   async function inspectImage(file, { cover = false } = {}) {
     if (!file?.size || file.size > MAX_BYTES) {
-      throw new Error(`图片为空或超过 20 MB（${file?.name || "未命名"}）。`);
+      throw new Error(t("media.emptyOrLarge", { name: file?.name || t("media.unnamed") }));
     }
     const header = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
     const format = formatOf(header);
     if (!["png", "jpeg", "gif", "webp", "avif", "svg"].includes(format)) {
-      throw new Error(`暂不支持该图片格式（${file.name}），请使用 PNG / JPG / WebP / GIF / SVG / AVIF。`);
+      throw new Error(t("media.unsupportedFormat", { name: file.name }));
     }
     if (format === "svg") await validateStaticSvg(file);
 
@@ -535,7 +536,7 @@
     try {
       const { width, height } = decoded;
       if (!width || !height || Math.max(width, height) > MAX_DIMENSION || width * height > MAX_PIXELS) {
-        throw new Error(`图片像素尺寸过大（${width}×${height}），请缩小后重试。`);
+        throw new Error(t("media.dimensionsTooLarge", { w: width, h: height }));
       }
 
       // X upload.json tweet_image rejects static images > 5 MB (5,242,880 bytes) with HTTP 400.
@@ -762,7 +763,7 @@
       pendingBridgeCalls.delete(data.requestId);
       clearTimeout(pending.timer);
       if (data.ok) pending.resolve(data.result);
-      else pending.reject(new Error(data.error || "编辑器桥接调用失败"));
+      else pending.reject(new Error(data.error || t("media.bridgeFailed")));
     } else if (data[BRIDGE_CHANNEL] === "progress") {
       for (const fn of bridgeProgressListeners) fn(data);
     }
@@ -775,16 +776,20 @@
 
   function bridgeCall(action, payload = {}, transfer = [], timeoutMs = 15000) {
     if (!bridgeAvailable()) {
-      return Promise.reject(new Error("X 编辑器桥接尚未就绪，请刷新页面后重试。"));
+      return Promise.reject(new Error(t("media.bridgeNotReady")));
     }
+    const nextPayload =
+      payload && typeof payload === "object"
+        ? { lang: globalThis.xMdI18n?.getLanguage?.() || "zh-CN", ...payload }
+        : payload;
     return new Promise((resolve, reject) => {
       const requestId = crypto.randomUUID();
       const timer = setTimeout(() => {
         pendingBridgeCalls.delete(requestId);
-        reject(new Error(`操作超时（${action}）`));
+        reject(new Error(t("media.bridgeTimeout", { action })));
       }, timeoutMs);
       pendingBridgeCalls.set(requestId, { resolve, reject, timer });
-      window.postMessage({ [BRIDGE_CHANNEL]: "req", requestId, action, payload }, bridgeOrigin(), transfer);
+      window.postMessage({ [BRIDGE_CHANNEL]: "req", requestId, action, payload: nextPayload }, bridgeOrigin(), transfer);
     });
   }
 
@@ -830,7 +835,7 @@
     let cursor = 0;
     async function worker() {
       while (cursor < imageItems.length) {
-        if (signal?.aborted) throw new Error("导入已取消。");
+        if (signal?.aborted) throw new Error(t("plan.canceled"));
         const item = imageItems[cursor++];
         const uploadId = crypto.randomUUID();
         const onAbort = () => {
@@ -849,7 +854,7 @@
 
         try {
           const bytes = await item.file.arrayBuffer();
-          if (signal?.aborted) throw new Error("导入已取消。");
+          if (signal?.aborted) throw new Error(t("plan.canceled"));
           const sha256 = await sha256Hex(bytes);
           const res = await bridgeCall(
             "upload-media",
@@ -870,12 +875,12 @@
             item.mediaId = String(res.mediaId);
             uploaded += 1;
           } else {
-            item.uploadError = res?.reason || "上传未返回 media_id";
+            item.uploadError = res?.reason || t("media.noMediaId");
             fallbacks += 1;
           }
         } catch (error) {
           if (signal?.aborted) throw error;
-          item.uploadError = error?.message || "上传异常";
+          item.uploadError = error?.message || t("media.uploadException");
           fallbacks += 1;
         } finally {
           if (markedProcessing) processingCount = Math.max(0, processingCount - 1);
@@ -1020,7 +1025,7 @@
   }
 
   async function renderCoverCard({ title = "", subtitle = "", meta = "", badge = "", theme = "midnight" } = {}) {
-    const cleanTitle = String(title || "").trim() || "深度长文";
+    const cleanTitle = String(title || "").trim() || t("card.defaultTitle");
     const palette = COVER_THEMES[theme] || COVER_THEMES.midnight;
     const width = 1500;
     const height = 600;
@@ -1029,7 +1034,7 @@
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("浏览器不支持 Canvas 封面绘制。");
+    if (!ctx) throw new Error(t("media.noCanvas"));
 
     // 1. Base gradient background
     const bgGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -1110,7 +1115,7 @@
     let cursorY = Math.max(106, Math.round((height - totalContentH) / 2));
 
     // Editorial badge pill
-    const badgeLabel = String(badge || "").trim() || "ARTICLE · 深度长文";
+    const badgeLabel = String(badge || "").trim() || t("card.defaultBadge");
     ctx.font = `700 18px ${fontStack}`;
     const badgeW = Math.ceil(ctx.measureText(badgeLabel).width) + 34;
     drawRoundedRect(ctx, padX, cursorY, badgeW, badgeH, 19);
@@ -1162,7 +1167,7 @@
     }
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new Error("生成封面 PNG 失败。");
+    if (!blob) throw new Error(t("media.coverPngFailed"));
     return new File([blob], "x-article-cover.png", { type: "image/png", lastModified: Date.now() });
   }
 

@@ -2,6 +2,8 @@
   "use strict";
 
   const BRIDGE_CHANNEL = "__xmdFastBridge";
+  let bridgeLang = "zh-CN";
+  const L = (zh, en) => (bridgeLang === "en" ? en : zh);
   const UPLOAD_ENDPOINT = "https://upload.x.com/i/media/upload.json";
   const CHUNK_BYTES = 2 * 1024 * 1024;
   const MAX_PROBE_EVENTS = 50;
@@ -311,7 +313,7 @@
   function recordCoverSaveOutcome(status, responseText) {
     lastCoverSaveStatus = status;
     if (status < 200 || status >= 300) {
-      lastCoverSaveError = `X 封面保存接口返回 HTTP ${status}`;
+      lastCoverSaveError = L(`X 封面保存接口返回 HTTP ${status}`, `X cover save returned HTTP ${status}`);
       lastCoverSaveErrorAt = performance.now();
       return;
     }
@@ -531,7 +533,7 @@
   function recordContentSaveOutcome(status, responseText, outgoingBlockCount = 0) {
     lastContentSaveStatus = status;
     if (status < 200 || status >= 300) {
-      lastContentSaveError = `X 保存接口返回 HTTP ${status}`;
+      lastContentSaveError = L(`X 保存接口返回 HTTP ${status}`, `X save returned HTTP ${status}`);
       lastContentSaveErrorAt = performance.now();
       return;
     }
@@ -803,7 +805,7 @@
   function sendInternalXhr({ method, url, headers, body, controller, onUploadProgress }) {
     return new Promise((resolve, reject) => {
       if (controller.aborted) {
-        reject(new Error("导入已取消。"));
+        reject(new Error(L("导入已取消。", "Import canceled.")));
         return;
       }
       const xhr = new OriginalXHR();
@@ -824,7 +826,7 @@
         } catch {
           // Ignore abort errors.
         }
-        reject(new Error("导入已取消。"));
+        reject(new Error(L("导入已取消。", "Import canceled.")));
       };
       controller.onAbort.add(onAbort);
       const cleanup = () => controller.onAbort.delete(onAbort);
@@ -835,15 +837,15 @@
       });
       xhr.addEventListener("error", () => {
         cleanup();
-        reject(new Error("媒体上传网络请求失败"));
+        reject(new Error(L("媒体上传网络请求失败", "Media upload network error")));
       });
       xhr.addEventListener("timeout", () => {
         cleanup();
-        reject(new Error("媒体上传请求超时"));
+        reject(new Error(L("媒体上传请求超时", "Media upload timed out")));
       });
       xhr.addEventListener("abort", () => {
         cleanup();
-        reject(new Error("导入已取消。"));
+        reject(new Error(L("导入已取消。", "Import canceled.")));
       });
       xhr.timeout = 45000;
       xhr.send(body ?? null);
@@ -853,7 +855,7 @@
   function abortableSleep(ms, controller) {
     return new Promise((resolve, reject) => {
       if (controller.aborted) {
-        reject(new Error("导入已取消。"));
+        reject(new Error(L("导入已取消。", "Import canceled.")));
         return;
       }
       const timer = setTimeout(() => {
@@ -863,7 +865,7 @@
       const onAbort = () => {
         clearTimeout(timer);
         controller.onAbort.delete(onAbort);
-        reject(new Error("导入已取消。"));
+        reject(new Error(L("导入已取消。", "Import canceled.")));
       };
       controller.onAbort.add(onAbort);
     });
@@ -911,7 +913,7 @@
     }
     const initJson = JSON.parse(initRes.text);
     const mediaId = String(initJson?.media_id_string || initJson?.media_id || "");
-    if (!/^\d+$/u.test(mediaId)) throw new Error("INIT 未返回有效 media_id");
+    if (!/^\d+$/u.test(mediaId)) throw new Error(L("INIT 未返回有效 media_id", "INIT did not return a valid media_id"));
 
     let lastProgressAt = 0;
     const totalSegments = Math.max(1, Math.ceil(totalBytes / CHUNK_BYTES));
@@ -963,7 +965,7 @@
     let info = finalizeJson?.processing_info;
     const deadline = performance.now() + 60000;
     while (info && (info.state === "pending" || info.state === "in_progress")) {
-      if (performance.now() > deadline) throw new Error("GIF 媒体处理超时");
+      if (performance.now() > deadline) throw new Error(L("GIF 媒体处理超时", "GIF media processing timed out"));
       emitProgress({ uploadId, slotId, loaded: totalBytes, total: totalBytes, phase: "processing" });
       const waitMs = Math.min(8000, Math.max(500, Number(info.check_after_secs || 1) * 1000));
       await abortableSleep(waitMs, controller);
@@ -979,7 +981,7 @@
       settledJson = { ...finalizeJson, ...statusJson };
     }
     if (info?.state === "failed") {
-      throw new Error(info.error?.message || "X 媒体转码失败");
+      throw new Error(info.error?.message || L("X 媒体转码失败", "X media transcoding failed"));
     }
     if (settledJson?.processing_info) {
       settledJson = {
@@ -1087,11 +1089,30 @@
 
   function findComposerBody() {
     return (
+      document.querySelector('main [data-article-part="body"][contenteditable="true"]') ||
+      document.querySelector('main .x-article-editor[contenteditable="true"]') ||
+      document.querySelector('main [data-lexical-editor="true"][contenteditable="true"]') ||
+      document.querySelector('[data-lexical-editor="true"][contenteditable="true"]') ||
       document.querySelector('main [data-testid="composer"][contenteditable="true"]') ||
       document.querySelector('[data-testid="composer"][contenteditable="true"]') ||
       document.querySelector('main .public-DraftEditor-content[contenteditable="true"]:not([data-testid^="tweetTextarea"])') ||
       document.querySelector('main [contenteditable="true"]:not([data-testid^="tweetTextarea"])')
     );
+  }
+
+  function findLexicalEditor() {
+    const body = findComposerBody();
+    if (!body) return null;
+    const editor = body.__lexicalEditor;
+    if (
+      editor &&
+      typeof editor.getEditorState === "function" &&
+      typeof editor.parseEditorState === "function" &&
+      typeof editor.setEditorState === "function"
+    ) {
+      return { body, editor };
+    }
+    return null;
   }
 
   function findDraftEditor() {
@@ -1254,7 +1275,12 @@
     }
 
     if (!sampleChar || typeof sampleChar.getEntity !== "function") {
-      throw new Error("无法初始化编辑器字符元数据，请先在草稿正文随意输入一个字符后再试。");
+      throw new Error(
+        L(
+          "无法初始化编辑器字符元数据，请先在草稿正文随意输入一个字符后再试。",
+          "Unable to initialize editor metadata. Type any character in the draft body and try again."
+        )
+      );
     }
 
     cachedPrimitives = { sampleChar, emptyStyleSet, styleMap };
@@ -1290,7 +1316,7 @@
         return meta;
       }
     }
-    throw new Error("无法构造合法的 Draft.js CharacterMetadata 实例。");
+    throw new Error(L("无法构造合法的 Draft.js CharacterMetadata 实例。", "Unable to construct Draft.js CharacterMetadata."));
   }
 
   function generateUniqueKey(usedKeys) {
@@ -1370,12 +1396,414 @@
     return nextState;
   }
 
+  // --- Lexical One-Shot Full-Article Compiler (X Articles 2026+) ---
+
+  const LEXICAL_STYLE_BIT = {
+    BOLD: 1,
+    ITALIC: 2,
+    STRIKETHROUGH: 4,
+    UNDERLINE: 8,
+    CODE: 16
+  };
+
+  function makeLexicalText(text, format = 0) {
+    return {
+      detail: 0,
+      format,
+      mode: "normal",
+      style: "",
+      text,
+      type: "text",
+      version: 1
+    };
+  }
+
+  function pushLexicalTextWithBreaks(out, text, format = 0) {
+    const parts = String(text ?? "").split("\n");
+    for (let i = 0; i < parts.length; i += 1) {
+      if (i > 0) out.push({ type: "linebreak", version: 1 });
+      if (parts[i].length > 0) out.push(makeLexicalText(parts[i], format));
+    }
+  }
+
+  function makeLexicalParagraph(children = []) {
+    return {
+      children,
+      direction: null,
+      format: "",
+      indent: 0,
+      textFormat: 0,
+      textStyle: "",
+      type: "paragraph",
+      version: 1
+    };
+  }
+
+  function isEmptyLexicalParagraph(node) {
+    if (!node || node.type !== "paragraph") return false;
+    const children = node.children || [];
+    if (!children.length) return true;
+    return children.every(
+      (c) => c.type === "linebreak" || (c.type === "text" && String(c.text || "").trim() === "")
+    );
+  }
+
+  function buildLexicalInlineChildren(text, styles, links) {
+    const len = text.length;
+    if (!len) return [];
+    const formats = new Int32Array(len);
+    const linkUrls = new Array(len).fill(null);
+
+    for (const s of styles || []) {
+      const bit = LEXICAL_STYLE_BIT[s.style] || 0;
+      if (!bit) continue;
+      const end = Math.min(len, s.offset + s.length);
+      for (let i = Math.max(0, s.offset); i < end; i += 1) {
+        formats[i] |= bit;
+      }
+    }
+    for (const l of links || []) {
+      if (!l.url) continue;
+      const end = Math.min(len, l.offset + l.length);
+      for (let i = Math.max(0, l.offset); i < end; i += 1) {
+        linkUrls[i] = l.url;
+      }
+    }
+
+    const out = [];
+    let i = 0;
+    while (i < len) {
+      const url = linkUrls[i];
+      if (url) {
+        const linkChildren = [];
+        while (i < len && linkUrls[i] === url) {
+          const fmt = formats[i];
+          const start = i;
+          while (i < len && linkUrls[i] === url && formats[i] === fmt) i += 1;
+          pushLexicalTextWithBreaks(linkChildren, text.slice(start, i), fmt);
+        }
+        if (linkChildren.length) {
+          out.push({
+            children: linkChildren,
+            direction: null,
+            format: "",
+            indent: 0,
+            rel: "noopener noreferrer",
+            target: "_blank",
+            title: null,
+            type: "link",
+            version: 1,
+            url
+          });
+        }
+      } else {
+        const fmt = formats[i];
+        const start = i;
+        while (i < len && !linkUrls[i] && formats[i] === fmt) i += 1;
+        pushLexicalTextWithBreaks(out, text.slice(start, i), fmt);
+      }
+    }
+    return out;
+  }
+
+  function compileLexicalNodes(payload, editor) {
+    const registeredNodes = editor?._nodes;
+    const hasNode = (type) => !registeredNodes || registeredNodes.has(type);
+    const compiledNodes = [];
+    let imagesBound = 0;
+    let activeList = null;
+
+    const flushList = () => {
+      if (!activeList) return;
+      compiledNodes.push(activeList);
+      activeList = null;
+    };
+
+    for (const item of payload.blocks || []) {
+      if (item.kind === "text") {
+        const text = String(item.text || "");
+        if (!text) continue;
+        const blockType = item.blockType || "unstyled";
+        const inlineChildren = buildLexicalInlineChildren(text, item.styles, item.links);
+
+        if (blockType === "unordered-list-item" || blockType === "ordered-list-item") {
+          const isOrdered = blockType === "ordered-list-item";
+          const listType = isOrdered ? "number" : "bullet";
+          if (!activeList || activeList.listType !== listType) {
+            flushList();
+            activeList = {
+              children: [],
+              direction: null,
+              format: "",
+              indent: 0,
+              listType,
+              start: 1,
+              tag: isOrdered ? "ol" : "ul",
+              type: "list",
+              version: 1
+            };
+          }
+          activeList.children.push({
+            children: inlineChildren,
+            direction: null,
+            format: "",
+            indent: 0,
+            type: "listitem",
+            value: activeList.children.length + 1,
+            version: 1
+          });
+          continue;
+        }
+
+        flushList();
+
+        if (blockType === "header-two" || blockType === "header-three") {
+          compiledNodes.push({
+            children: inlineChildren,
+            direction: null,
+            format: "",
+            indent: 0,
+            tag: blockType === "header-three" ? "h3" : "h2",
+            type: "heading",
+            version: 1
+          });
+          continue;
+        }
+
+        if (blockType === "blockquote") {
+          compiledNodes.push({
+            children: inlineChildren,
+            direction: null,
+            format: "",
+            indent: 0,
+            type: "quote",
+            version: 1
+          });
+          continue;
+        }
+
+        compiledNodes.push(makeLexicalParagraph(inlineChildren));
+        continue;
+      }
+
+      flushList();
+
+      if (item.kind === "divider") {
+        if (hasNode("horizontalrule")) {
+          compiledNodes.push({ type: "horizontalrule", version: 1 });
+        }
+        continue;
+      }
+
+      if (item.kind === "code") {
+        const codeText = String(item.code ?? "");
+        if (hasNode("code")) {
+          const codeChildren = [];
+          pushLexicalTextWithBreaks(codeChildren, codeText, 0);
+          compiledNodes.push({
+            children: codeChildren,
+            direction: null,
+            format: "",
+            indent: 0,
+            language: item.language || null,
+            type: "code",
+            version: 1
+          });
+        } else {
+          const fallbackChildren = [];
+          pushLexicalTextWithBreaks(fallbackChildren, String(item.markdown || codeText), 0);
+          compiledNodes.push(makeLexicalParagraph(fallbackChildren));
+        }
+        continue;
+      }
+
+      if (item.kind === "table") {
+        const rows = Array.isArray(item.rows) ? item.rows : [];
+        if (hasNode("table") && rows.length > 0) {
+          compiledNodes.push({
+            children: rows.map((row, rowIdx) => ({
+              children: (Array.isArray(row) ? row : []).map((cellText) => ({
+                backgroundColor: null,
+                children: [
+                  makeLexicalParagraph(
+                    String(cellText || "") ? [makeLexicalText(String(cellText), 0)] : []
+                  )
+                ],
+                colSpan: 1,
+                direction: null,
+                format: "",
+                headerState: rowIdx === 0 ? 1 : 0,
+                indent: 0,
+                rowSpan: 1,
+                type: "tablecell",
+                version: 1
+              })),
+              direction: null,
+              format: "",
+              indent: 0,
+              type: "tablerow",
+              version: 1
+            })),
+            direction: null,
+            format: "",
+            indent: 0,
+            type: "table",
+            version: 1
+          });
+        } else if (item.markdown) {
+          const fallbackChildren = [];
+          pushLexicalTextWithBreaks(fallbackChildren, String(item.markdown), 0);
+          compiledNodes.push(makeLexicalParagraph(fallbackChildren));
+        }
+        continue;
+      }
+
+      if (item.kind === "post" && item.tweetId) {
+        if (hasNode("article-embed")) {
+          compiledNodes.push({
+            type: "article-embed",
+            version: 1,
+            embed: {
+              kind: "tweet",
+              tweetId: String(item.tweetId)
+            }
+          });
+        }
+        continue;
+      }
+
+      if (item.kind === "image-slot" && item.slotId) {
+        const ticket = ticketsBySlot.get(item.slotId);
+        const mediaId = String(item.mediaId || ticket?.mediaId || "");
+        if (mediaId && hasNode("article-embed")) {
+          const mediaCategory = item.animated ? "DraftTweetGif" : "DraftTweetImage";
+          compiledNodes.push({
+            type: "article-embed",
+            version: 1,
+            embed: {
+              kind: "media",
+              mediaIds: [mediaId],
+              mediaCategories: { [mediaId]: mediaCategory },
+              caption: ""
+            }
+          });
+          imagesBound += 1;
+          if (ticket) {
+            ticket.consumed = true;
+            ticket.file = null;
+          }
+        }
+      }
+    }
+
+    flushList();
+    return { compiledNodes, imagesBound };
+  }
+
+  async function injectArticleLexical(found, payload) {
+    const { body, editor } = found;
+    const mode = payload.mode || "replace";
+    if (mode === "replace") {
+      slotMediaByBlockKey.clear();
+      injectedMediaByEntityKey.clear();
+    }
+
+    const { compiledNodes, imagesBound } = compileLexicalNodes(payload, editor);
+    if (!compiledNodes.length) {
+      return { injected: true, blockCount: 0, imagesBound: 0, imagesExpected: 0, engine: "lexical" };
+    }
+
+    let targetNodes;
+    if (mode === "insert") {
+      const currentJson = editor.getEditorState().toJSON();
+      const existing = Array.isArray(currentJson?.root?.children) ? [...currentJson.root.children] : [];
+      while (existing.length && isEmptyLexicalParagraph(existing.at(-1))) {
+        existing.pop();
+      }
+      targetNodes = [...existing, ...compiledNodes];
+    } else {
+      targetNodes = [...compiledNodes];
+    }
+
+    if (!isEmptyLexicalParagraph(targetNodes.at(-1))) {
+      targetNodes.push(makeLexicalParagraph([]));
+    }
+
+    expectedMinContentBlocks = Math.max(1, targetNodes.length - 1);
+
+    try {
+      body.focus({ preventScroll: true });
+    } catch {
+      // Ignore focus errors.
+    }
+
+    const nextJson = {
+      root: {
+        children: targetNodes,
+        direction: null,
+        format: "",
+        indent: 0,
+        type: "root",
+        version: 1
+      }
+    };
+
+    const parsedState = editor.parseEditorState(nextJson);
+    editor.setEditorState(parsedState);
+
+    // Ensure Lexical's OnChangePlugin observes a dirty root element so X triggers ArticleEntityUpdateContent
+    await new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      try {
+        editor.update(
+          () => {
+            const root = editor._pendingEditorState?._nodeMap?.get("root");
+            if (root && typeof root.getWritable === "function") {
+              root.getWritable();
+              const last = typeof root.getLastChild === "function" ? root.getLastChild() : null;
+              if (last && typeof last.selectEnd === "function") {
+                try {
+                  last.selectEnd();
+                } catch {
+                  // Ignore selection errors.
+                }
+              }
+            }
+          },
+          { onUpdate: finish }
+        );
+      } catch {
+        finish();
+      }
+      setTimeout(finish, 300);
+    });
+
+    const finalJson = editor.getEditorState().toJSON();
+    const finalCount = Array.isArray(finalJson?.root?.children) ? finalJson.root.children.length : targetNodes.length;
+    return {
+      injected: true,
+      blockCount: finalCount,
+      imagesBound,
+      imagesExpected: imagesBound,
+      engine: "lexical"
+    };
+  }
+
   async function injectArticle(payload) {
     if (!payload.blocks?.length) {
       return { injected: true, blockCount: 0, imagesBound: 0 };
     }
+    const lexicalFound = findLexicalEditor();
+    if (lexicalFound) {
+      return injectArticleLexical(lexicalFound, payload);
+    }
     const found = findDraftEditor();
-    if (!found) throw new Error("未检测到 X 文章编辑器，请确认已打开草稿编辑页。");
+    if (!found) throw new Error(L("未检测到 X 文章编辑器，请确认已打开草稿编辑页。", "X Article editor not detected. Open a draft editor page."));
     const { body, editor } = found;
     await waitForEditorCommit(250);
 
@@ -1395,7 +1823,7 @@
         : [...nextContent.getBlockMap().values()];
     const sampleBlock = existingBlocks[0];
     if (!sampleBlock || typeof sampleBlock.merge !== "function") {
-      throw new Error("不支持当前 X 编辑器状态结构。");
+      throw new Error(L("不支持当前 X 编辑器状态结构。", "Unsupported X editor state structure."));
     }
 
     const usedKeys = new Set(existingBlocks.map((b) => b.getKey()));
@@ -1628,7 +2056,7 @@
       if (!nudged && performance.now() - startedWait > 4200 && inFlightSaves === 0 && lastContentSaveAt < threshold) {
         nudged = true;
         try {
-          const found = findDraftEditor();
+          const found = findLexicalEditor() || findDraftEditor();
           if (found?.body) {
             found.body.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
           }
@@ -1658,6 +2086,24 @@
   }
 
   function getEditorSummary() {
+    const lexicalFound = findLexicalEditor();
+    if (lexicalFound) {
+      try {
+        const json = lexicalFound.editor.getEditorState().toJSON();
+        const children = Array.isArray(json?.root?.children) ? json.root.children : [];
+        const substantive = children.filter((node) => !isEmptyLexicalParagraph(node));
+        return {
+          mounted: true,
+          settled: true,
+          isEmpty: substantive.length === 0,
+          blockCount: substantive.length,
+          hasSelectionAll: false,
+          engine: "lexical"
+        };
+      } catch {
+        return { mounted: true, settled: true, isEmpty: true, blockCount: 0, hasSelectionAll: false, engine: "lexical" };
+      }
+    }
     const found = findDraftEditor();
     if (!found) return { mounted: false, isEmpty: true, blockCount: 0, hasSelectionAll: false };
     const state = found.editor._latestEditorState;
@@ -1782,6 +2228,9 @@
     const data = event.data;
     if (!data || data[BRIDGE_CHANNEL] !== "req" || typeof data.requestId !== "string") return;
     const { requestId, action, payload } = data;
+    if (payload && typeof payload === "object" && (payload.lang === "en" || payload.lang === "zh-CN")) {
+      bridgeLang = payload.lang;
+    }
     Promise.resolve()
       .then(() => dispatchAction(action, payload))
       .then(

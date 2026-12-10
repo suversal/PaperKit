@@ -403,7 +403,8 @@
     return Boolean(listMatches && listMatches.length >= 2);
   }
 
-  function parseMarkdown(source, filename = "") {
+  function parseMarkdown(source, filename = "", options = {}) {
+    const inlineCodeBold = options?.inlineCodeBold !== false;
     const normalized = String(source ?? "").replace(/^\uFEFF/u, "").replace(/\r\n?/gu, "\n");
     const { body, title: frontmatterTitle, subtitle: frontmatterSubtitle = "", cover: frontmatterCover } = readFrontmatter(normalized);
     const notes = [];
@@ -478,9 +479,17 @@
               appendTextToBuffer(buf, token.text, styles, linkUrl);
               break;
             case "codespan": {
-              // X Articles GraphQL schema does not support Draft.js 'CODE' inline style;
-              // wrap inline code in clean backticks so shortcuts/commands remain visually distinct and 100% GraphQL-valid.
-              appendTextToBuffer(buf, `\`${decodeEntities(token.text)}\``, styles, linkUrl);
+              // X Articles does not support native inline CODE style.
+              // By default, strip backticks and apply BOLD for clean visual emphasis;
+              // users can toggle back to literal backticks in settings.
+              const decoded = decodeEntities(token.text);
+              if (inlineCodeBold) {
+                const nextStyles = new Set(styles);
+                nextStyles.add("BOLD");
+                appendTextToBuffer(buf, decoded, nextStyles, linkUrl);
+              } else {
+                appendTextToBuffer(buf, `\`${decoded}\``, styles, linkUrl);
+              }
               break;
             }
             case "strong": {
@@ -727,7 +736,7 @@
     walkBlockTokens(tokens);
 
     if (!blocks.length && !title) {
-      throw new Error("Markdown 内容为空，没有可导入的段落或媒体。");
+      throw new Error(globalThis.xMdI18n?.t("md.empty") || "Markdown 内容为空，没有可导入的段落或媒体。");
     }
 
     const stats = {

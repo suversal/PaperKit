@@ -2,6 +2,8 @@
   "use strict";
 
   const api = globalThis.xMd;
+  const i18n = globalThis.xMdI18n;
+  const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
   const MAX_MD_BYTES = 2 * 1024 * 1024;
   const MAX_TOTAL_MEDIA_BYTES = 180 * 1024 * 1024;
   const DOCK_POS_KEY = "xmd:dock-pos";
@@ -24,10 +26,12 @@
     '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
   let settings = {
+    language: "auto",
     tableMode: "native",
     coverMode: "smart",
     coverTheme: "midnight",
     autoCropCover: true,
+    inlineCodeBold: true,
     autoReloadImages: false,
     outlineCollapsed: false,
     coverPolicyV2: true
@@ -50,8 +54,8 @@
   dropOverlay.innerHTML = `
     <div class="xmd-drop-box">
       ${ICON_DOC}
-      <strong>松开即可导入 Markdown</strong>
-      <span>支持拖入 .md 文件、同时拖入图片，或直接拖入整个文件夹</span>
+      <strong data-i18n="drop.title">松开即可导入 Markdown</strong>
+      <span data-i18n="drop.desc">支持拖入 .md 文件、同时拖入图片，或直接拖入整个文件夹</span>
     </div>
   `;
 
@@ -59,30 +63,30 @@
   dock.id = "x-md-dock";
   dock.hidden = true;
   dock.innerHTML = `
-    <button type="button" class="xmd-orb-trigger" id="xmd-orb-trigger" data-action="expand-orb" title="展开轻章 PaperKit（按住可拖动位置）">
+    <button type="button" class="xmd-orb-trigger" id="xmd-orb-trigger" data-action="expand-orb" data-i18n-title="dock.orbTitle" title="展开轻章 PaperKit（按住可拖动位置）">
       ${ICON_ORB}
       <i class="xmd-orb-badge" id="xmd-orb-badge" hidden></i>
     </button>
 
-    <header class="xmd-dock-head" id="xmd-dock-drag" title="按住空白处可拖动位置">
+    <header class="xmd-dock-head" id="xmd-dock-drag" data-i18n-title="dock.dragTitle" title="按住空白处可拖动位置">
       <div class="xmd-dock-title-group">
         ${ICON_BRAND}
         <strong class="xmd-dock-title" id="xmd-dock-title">大纲</strong>
         <span class="xmd-dock-stats" id="xmd-dock-stats">0 字</span>
       </div>
       <div class="xmd-dock-toolbar">
-        <button type="button" class="xmd-import-pill" data-action="pick-md" title="选择本地 .md 文件直接导入（支持 Cmd+V 粘贴或拖拽）">
+        <button type="button" class="xmd-import-pill" data-action="pick-md" data-i18n-title="dock.importTitle" title="选择本地 .md 文件直接导入（支持 Cmd+V 粘贴或拖拽）">
           ${ICON_DOC}
-          <span id="xmd-import-pill-text">导入</span>
+          <span id="xmd-import-pill-text" data-i18n="dock.import">导入</span>
         </button>
-        <button type="button" class="xmd-tool-btn xmd-edit-only-tool" data-action="tab-cover" id="xmd-btn-cover" title="封面设置与生成">
+        <button type="button" class="xmd-tool-btn xmd-edit-only-tool" data-action="tab-cover" id="xmd-btn-cover" data-i18n-title="dock.coverTitle" title="封面设置与生成">
           ${ICON_IMAGE}
           <i class="xmd-dot" id="xmd-cover-dot" hidden></i>
         </button>
-        <button type="button" class="xmd-tool-btn xmd-settings-tool" data-action="tab-settings" id="xmd-btn-settings" title="导入偏好设置">
+        <button type="button" class="xmd-tool-btn xmd-settings-tool" data-action="tab-settings" id="xmd-btn-settings" data-i18n-title="dock.settingsTitle" title="偏好设置">
           ${ICON_GEAR}
         </button>
-        <button type="button" class="xmd-tool-btn xmd-fold-btn" data-action="toggle-collapse" id="xmd-btn-fold" title="收起为悬浮图标">
+        <button type="button" class="xmd-tool-btn xmd-fold-btn" data-action="toggle-collapse" id="xmd-btn-fold" data-i18n-title="dock.foldTitle" title="收起为悬浮图标">
           ${ICON_CHEVRON}
         </button>
       </div>
@@ -90,10 +94,10 @@
 
     <div id="xmd-status-banner" class="xmd-status-banner" hidden>
       <div class="xmd-status-top">
-        <strong id="xmd-status-title">准备就绪</strong>
+        <strong id="xmd-status-title" data-i18n="status.ready">准备就绪</strong>
         <div class="xmd-status-right">
           <span id="xmd-status-meta"></span>
-          <button type="button" class="xmd-status-dismiss" id="xmd-status-close" data-action="dismiss-status" aria-label="关闭提示" hidden>✕</button>
+          <button type="button" class="xmd-status-dismiss" id="xmd-status-close" data-action="dismiss-status" data-i18n-aria="dock.closeStatus" aria-label="关闭提示" hidden>✕</button>
         </div>
       </div>
       <p id="xmd-status-desc" hidden></p>
@@ -110,8 +114,8 @@
         <div id="xmd-empty-dropzone" class="xmd-empty-dropzone" hidden>
           <button type="button" class="xmd-dropzone-card" data-action="pick-md">
             <span class="xmd-dropzone-icon">${ICON_DOC}</span>
-            <strong>选择 Markdown 文件导入</strong>
-            <small>支持直接 Cmd+V 粘贴，或拖入 .md 与素材文件夹</small>
+            <strong data-i18n="empty.pickMd">选择 Markdown 文件导入</strong>
+            <small data-i18n="empty.pickMdHint">支持直接 Cmd+V 粘贴，或拖入 .md 与素材文件夹</small>
           </button>
           <div class="xmd-quick-pills">
             <button type="button" class="xmd-chip-btn" data-action="tab-settings" id="xmd-quick-vault">
@@ -126,8 +130,8 @@
         </div>
 
         <div id="xmd-refresh-bar" class="xmd-refresh-bar" hidden>
-          <span id="xmd-refresh-bar-text">图片已保存，刷新后即可显示</span>
-          <button type="button" class="xmd-btn-primary" data-action="manual-reload">立即刷新</button>
+          <span id="xmd-refresh-bar-text" data-i18n="refresh.barText">图片已保存，刷新后即可显示</span>
+          <button type="button" class="xmd-btn-primary" data-action="manual-reload" data-i18n="refresh.now">立即刷新</button>
         </div>
         <ul class="xmd-outline-list" id="xmd-outline-list" hidden></ul>
         <footer class="xmd-outline-foot" id="xmd-outline-foot" hidden></footer>
@@ -137,41 +141,41 @@
       <section class="xmd-view xmd-drawer" id="xmd-view-cover" hidden>
         <div class="xmd-drawer-head">
           <div class="xmd-drawer-title">
-            <strong>文章封面</strong>
+            <strong data-i18n="cover.drawerTitle">文章封面</strong>
             <span class="xmd-badge" id="xmd-cover-badge">未设置</span>
           </div>
-          <button type="button" class="xmd-back-link" data-action="tab-outline">返回</button>
+          <button type="button" class="xmd-back-link" data-action="tab-outline" data-i18n="common.back">返回</button>
         </div>
 
         <label class="xmd-field-group">
-          <span class="xmd-field-label">导入时自动设置封面</span>
+          <span class="xmd-field-label" data-i18n="cover.autoLabel">导入时自动设置封面</span>
           <select id="xmd-opt-cover">
-            <option value="smart">智能封面（有图取首图，无图自动生成概览封面）</option>
-            <option value="auto-card">始终自动生成含文章概览的 5:2 封面</option>
-            <option value="frontmatter">仅使用文档开头指定的 cover 属性</option>
-            <option value="none">不自动设置封面</option>
+            <option value="smart" data-i18n="cover.mode.smart">智能封面（有图取首图，无图自动生成概览封面）</option>
+            <option value="auto-card" data-i18n="cover.mode.autoCard">始终自动生成含文章概览的 5:2 封面</option>
+            <option value="frontmatter" data-i18n="cover.mode.frontmatter">仅使用文档开头指定的 cover 属性</option>
+            <option value="none" data-i18n="cover.mode.none">不自动设置封面</option>
           </select>
         </label>
 
         <div class="xmd-field-group">
-          <span class="xmd-field-label">标题封面配色风格</span>
+          <span class="xmd-field-label" data-i18n="cover.themeLabel">标题封面配色风格</span>
           <div class="xmd-theme-pills" id="xmd-theme-pills">
-            <button type="button" class="xmd-theme-pill" data-theme-val="midnight">极夜黑金</button>
-            <button type="button" class="xmd-theme-pill" data-theme-val="ocean">深空蓝紫</button>
-            <button type="button" class="xmd-theme-pill" data-theme-val="paper">极简白昼</button>
+            <button type="button" class="xmd-theme-pill" data-theme-val="midnight" data-i18n="cover.theme.midnight">极夜黑金</button>
+            <button type="button" class="xmd-theme-pill" data-theme-val="ocean" data-i18n="cover.theme.ocean">深空蓝紫</button>
+            <button type="button" class="xmd-theme-pill" data-theme-val="paper" data-i18n="cover.theme.paper">极简白昼</button>
           </div>
         </div>
 
         <div class="xmd-cover-footer">
-          <span class="xmd-field-label">立即设置当前草稿封面</span>
+          <span class="xmd-field-label" data-i18n="cover.applyNow">立即设置当前草稿封面</span>
           <div class="xmd-cover-grid">
             <button type="button" class="xmd-action-btn-secondary" data-action="upload-cover">
               ${ICON_IMAGE}
-              <span>上传本地图片</span>
+              <span data-i18n="cover.uploadLocal">上传本地图片</span>
             </button>
             <button type="button" class="xmd-action-btn-primary" data-action="generate-cover">
               ${ICON_SPARK}
-              <span>立即生成封面</span>
+              <span data-i18n="cover.generateNow">立即生成封面</span>
             </button>
           </div>
         </div>
@@ -180,9 +184,18 @@
       <!-- View 3: Inline Vault & Preferences Drawer (same card, zero popup!) -->
       <section class="xmd-view xmd-drawer" id="xmd-view-settings" hidden>
         <div class="xmd-drawer-head">
-          <strong>导入偏好设置</strong>
-          <button type="button" class="xmd-back-link" id="xmd-settings-back" data-action="tab-outline">返回</button>
+          <strong data-i18n="settings.title">偏好设置</strong>
+          <button type="button" class="xmd-back-link" id="xmd-settings-back" data-action="tab-outline" data-i18n="common.back">返回</button>
         </div>
+
+        <label class="xmd-field-group">
+          <span class="xmd-field-label" data-i18n="settings.languageLabel">界面语言</span>
+          <select id="xmd-opt-language">
+            <option value="auto" data-i18n="settings.lang.auto">跟随浏览器 (Auto)</option>
+            <option value="zh-CN" data-i18n="settings.lang.zh">简体中文</option>
+            <option value="en" data-i18n="settings.lang.en">English</option>
+          </select>
+        </label>
 
         <div class="xmd-vault-box">
           <div class="xmd-vault-info">
@@ -199,27 +212,31 @@
         </div>
 
         <label class="xmd-field-group">
-          <span class="xmd-field-label">表格转换方式</span>
+          <span class="xmd-field-label" data-i18n="settings.tableLabel">表格转换方式</span>
           <select id="xmd-opt-table">
-            <option value="native">原生表格（推荐）</option>
-            <option value="image">转为高清图片</option>
+            <option value="native" data-i18n="settings.table.native">原生表格（推荐）</option>
+            <option value="image" data-i18n="settings.table.image">转为高清图片</option>
           </select>
         </label>
 
         <div class="xmd-checks-group">
           <label class="xmd-check-row">
             <input type="checkbox" id="xmd-opt-autoreload">
-            <span>导入含图文章后自动刷新加载图片</span>
+            <span data-i18n="settings.autoReload">导入含图文章后自动刷新加载图片</span>
           </label>
           <label class="xmd-check-row">
             <input type="checkbox" id="xmd-opt-autocrop" checked>
-            <span>上传封面时自动确认默认裁切</span>
+            <span data-i18n="settings.autoCrop">上传封面时自动确认默认裁切</span>
+          </label>
+          <label class="xmd-check-row">
+            <input type="checkbox" id="xmd-opt-inline-code-bold" checked>
+            <span data-i18n="settings.inlineCodeBold">行内代码去反引号并加粗显示</span>
           </label>
         </div>
 
         <div class="xmd-drawer-foot">
           <span class="xmd-ver" id="xmd-ver-text">轻章 PaperKit v1.0.0</span>
-          <button type="button" class="xmd-text-btn" data-action="probe">导出诊断日志</button>
+          <button type="button" class="xmd-text-btn" data-action="probe" data-i18n="settings.probe">导出诊断日志</button>
         </div>
       </section>
     </div>
@@ -264,10 +281,35 @@
 
   function coverModeShortLabel() {
     const cm = settings.coverMode === "first-image" ? "smart" : settings.coverMode || "smart";
-    if (cm === "smart") return "智能封面";
-    if (cm === "auto-card") return "概览封面";
-    if (cm === "frontmatter") return "仅指定封面";
-    return "不设封面";
+    if (cm === "smart") return t("cover.short.smart");
+    if (cm === "auto-card") return t("cover.short.autoCard");
+    if (cm === "frontmatter") return t("cover.short.frontmatter");
+    return t("cover.short.none");
+  }
+
+  function applyTranslations() {
+    if (i18n) i18n.setLanguage(settings.language || "auto");
+    for (const root of [dropOverlay, dock]) {
+      root.querySelectorAll("[data-i18n]").forEach((node) => {
+        node.textContent = t(node.dataset.i18n);
+      });
+      root.querySelectorAll("[data-i18n-title]").forEach((node) => {
+        node.title = t(node.dataset.i18nTitle);
+      });
+      root.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+        node.setAttribute("aria-label", t(node.dataset.i18nAria));
+      });
+    }
+    const ver = globalThis.chrome?.runtime?.getManifest?.().version || "1.0.1";
+    const verEl = el("xmd-ver-text");
+    if (verEl) verEl.textContent = `${t("brand.name")} v${ver}`;
+    if (!api.EDIT_PATH.test(api.route())) {
+      el("xmd-dock-title").textContent = t("brand.name");
+    } else {
+      el("xmd-dock-title").textContent = t("dock.outlineTitle");
+    }
+    el("xmd-quick-cover-text").textContent = coverModeShortLabel();
+    if (pendingHydrationReload) revealPersistentRefreshBar();
   }
 
   async function refreshVaultUi() {
@@ -280,25 +322,27 @@
     const quickChip = el("xmd-quick-vault");
 
     if (!status.bound) {
-      label.textContent = "本地图片目录：未关联";
-      hint.textContent = "关联目录后，粘贴 Markdown 时可自动匹配本地图片";
-      bindBtn.textContent = "选择目录";
+      label.textContent = t("settings.vault.unbound");
+      hint.textContent = t("settings.vault.unboundHint");
+      bindBtn.textContent = t("settings.vault.chooseDir");
       clearBtn.hidden = true;
-      quickText.textContent = "关联图片目录";
+      quickText.textContent = t("empty.bindVault");
       quickChip.dataset.active = "false";
     } else if (status.granted) {
-      label.textContent = `本地图片目录：${status.name}`;
-      hint.textContent = "已关联该目录，导入时自动匹配相对路径与附件图片";
-      bindBtn.textContent = "更换";
+      label.textContent = t("settings.vault.bound", { name: status.name });
+      hint.textContent = t("settings.vault.boundHint");
+      bindBtn.textContent = t("settings.vault.change");
+      clearBtn.textContent = t("settings.vault.clear");
       clearBtn.hidden = false;
-      quickText.textContent = `素材库：${status.name}`;
+      quickText.textContent = t("settings.vault.quickBound", { name: status.name });
       quickChip.dataset.active = "true";
     } else {
-      label.textContent = `已记住：${status.name}`;
-      hint.textContent = "浏览器重启后点击「授权」即可恢复读取";
-      bindBtn.textContent = "授权";
+      label.textContent = t("settings.vault.remembered", { name: status.name });
+      hint.textContent = t("settings.vault.rememberedHint");
+      bindBtn.textContent = t("settings.vault.authorize");
+      clearBtn.textContent = t("settings.vault.clear");
       clearBtn.hidden = false;
-      quickText.textContent = `待授权：${status.name}`;
+      quickText.textContent = t("settings.vault.quickPending", { name: status.name });
       quickChip.dataset.active = "warn";
     }
 
@@ -427,14 +471,14 @@
           btn.className = "xmd-mini-btn";
           btn.dataset.action = "replace-single";
           btn.dataset.href = item.href;
-          btn.textContent = "选图替换";
+          btn.textContent = t("status.replaceSingle");
           li.append(btn);
         }
         listEl.append(li);
       }
       if (missing.length > 5) {
         const more = document.createElement("li");
-        more.textContent = `…另外还有 ${missing.length - 5} 张图片待定位`;
+        more.textContent = t("status.moreMissing", { count: missing.length - 5 });
         listEl.append(more);
       }
     } else {
@@ -482,7 +526,7 @@
     const bar = el("xmd-refresh-bar");
     const txt = el("xmd-refresh-bar-text");
     if (bar && txt) {
-      txt.textContent = `${pendingHydrationReload.imagesCount} 张图片待刷新后显示`;
+      txt.textContent = t("refresh.barCount", { count: pendingHydrationReload.imagesCount });
       bar.hidden = false;
     }
   }
@@ -515,14 +559,14 @@
     }
 
     const metaParts = [];
-    if (wordCount > 0) metaParts.push(`${wordCount.toLocaleString()} 字`);
-    if (mins > 0) metaParts.push(`约 ${mins} 分钟阅读`);
-    if (parsed.stats?.images) metaParts.push(`${parsed.stats.images} 张配图`);
-    if (parsed.stats?.tables) metaParts.push(`${parsed.stats.tables} 张表格`);
+    if (wordCount > 0) metaParts.push(t("card.words", { count: wordCount.toLocaleString() }));
+    if (mins > 0) metaParts.push(t("card.readMins", { mins }));
+    if (parsed.stats?.images) metaParts.push(t("card.images", { count: parsed.stats.images }));
+    if (parsed.stats?.tables) metaParts.push(t("card.tables", { count: parsed.stats.tables }));
 
     return {
       subtitle,
-      badge: h2List.length >= 2 ? `深度长文 · 共 ${h2List.length} 节` : "深度长文 · 文章概览",
+      badge: h2List.length >= 2 ? t("card.sectionsBadge", { count: h2List.length }) : t("card.defaultBadge"),
       meta: metaParts.join(" · ")
     };
   }
@@ -538,7 +582,7 @@
     const addBytes = (size) => {
       totalMediaBytes += size || 0;
       if (totalMediaBytes > MAX_TOTAL_MEDIA_BYTES) {
-        throw new Error("单篇导入图片总大小超过 180 MB，请适当压缩素材后重试。");
+        throw new Error(t("plan.mediaLimit"));
       }
     };
 
@@ -575,16 +619,16 @@
     if (coverSpec) {
       try {
         const rawCover = await api.loadImageFile(coverSpec, assetCtx);
-        if (signal?.aborted) throw new Error("导入已取消。");
+        if (signal?.aborted) throw new Error(t("plan.canceled"));
         const inspected = await api.inspectImage(rawCover, { cover: true });
         addBytes(inspected.file.size);
         coverFile = inspected.file;
       } catch (err) {
         if (err.code === "VAULT_PERMISSION_NEEDED") vaultNeedsPerm = err.vaultName;
         if (!skipMissingImages && parsed.cover) {
-          missing.push({ href: coverSpec.href, text: `封面图：${err.message}` });
+          missing.push({ href: coverSpec.href, text: t("plan.coverMissing", { msg: err.message }) });
         } else if (parsed.cover) {
-          notes.push(`已跳过未找到的封面图（${coverSpec.href}）。`);
+          notes.push(t("plan.coverSkipped", { href: coverSpec.href }));
         }
       }
     } else if (shouldAutoGenerateCoverCard) {
@@ -599,7 +643,7 @@
         });
         addBytes(coverFile.size);
       } catch (err) {
-        notes.push(`自动生成标题封面失败（${err.message || "已跳过"}）。`);
+        notes.push(t("plan.coverCardFailed", { msg: err.message || t("plan.skipped") }));
       }
     }
 
@@ -609,7 +653,7 @@
     let tableCounter = 0;
 
     for (let i = 0; i < parsed.blocks.length; i += 1) {
-      if (signal?.aborted) throw new Error("导入已取消。");
+      if (signal?.aborted) throw new Error(t("plan.canceled"));
       if (i === promotedFirstImageIndex) continue;
       const blk = parsed.blocks[i];
 
@@ -634,7 +678,7 @@
           if (!skipMissingImages) {
             missing.push({ href: blk.href, text: err.message });
           } else {
-            const placeholder = `[图片未导入：${blk.alt || blk.href}]`;
+            const placeholder = t("plan.imagePlaceholder", { name: blk.alt || blk.href });
             compiledBlocks.push({
               kind: "text",
               blockType: "unstyled",
@@ -701,11 +745,11 @@
         pendingTask = task;
         showStatus({
           tone: "attention",
-          title: "当前草稿已有内容",
-          desc: `请选择覆盖当前草稿，或将「${task.parsed.title || task.sourceFilename || "新文稿"}」追加至文末：`,
+          title: t("status.existingDraftTitle"),
+          desc: t("status.existingDraftDesc", { name: task.parsed.title || task.sourceFilename || t("status.newDoc") }),
           actions: [
             {
-              label: "覆盖当前草稿",
+              label: t("status.overwrite"),
               primary: true,
               onClick: () => {
                 const t = pendingTask;
@@ -714,7 +758,7 @@
               }
             },
             {
-              label: "追加至文末",
+              label: t("status.append"),
               primary: false,
               onClick: () => {
                 const t = pendingTask;
@@ -722,7 +766,7 @@
                 void runImportTask(t, { explicitMode: "insert" });
               }
             },
-            { label: "取消", primary: false, onClick: () => resetToIdle() }
+            { label: t("common.cancel"), primary: false, onClick: () => resetToIdle() }
           ]
         });
         return;
@@ -735,7 +779,7 @@
 
     const cancelAction = [
       {
-        label: "取消",
+        label: t("common.cancel"),
         primary: false,
         onClick: () => activeController?.abort()
       }
@@ -743,7 +787,7 @@
 
     showStatus({
       tone: "info",
-      title: "正在解析文稿与图片素材…",
+      title: t("status.parsing"),
       desc: task.parsed.title || task.sourceFilename || "",
       percent: 8,
       actions: cancelAction,
@@ -760,12 +804,12 @@
         if (prepared.vaultNeedsPerm) {
           showStatus({
             tone: "attention",
-            title: `需重新授权读取「${prepared.vaultNeedsPerm}」`,
-            desc: "浏览器重启后需确认目录访问权限，授权后将自动继续：",
+            title: t("status.reauthTitle", { name: prepared.vaultNeedsPerm }),
+            desc: t("status.reauthDesc"),
             missing: prepared.missing,
             actions: [
               {
-                label: "授权并继续",
+                label: t("status.authAndContinue"),
                 primary: true,
                 onClick: async () => {
                   const ok = await api.requestVaultPermission();
@@ -778,7 +822,7 @@
                 }
               },
               {
-                label: "跳过图片继续",
+                label: t("status.skipImages"),
                 primary: false,
                 onClick: () => {
                   const resume = pendingTask;
@@ -786,7 +830,7 @@
                   void runImportTask(resume, { skipMissingImages: true, explicitMode: resume.explicitMode });
                 }
               },
-              { label: "取消", primary: false, onClick: () => resetToIdle() }
+              { label: t("common.cancel"), primary: false, onClick: () => resetToIdle() }
             ]
           });
           return;
@@ -794,12 +838,12 @@
 
         showStatus({
           tone: "attention",
-          title: `有 ${prepared.missing.length} 张本地图片未找到`,
-          desc: "请选择图片所在的本地文件夹（关联后下次自动匹配）：",
+          title: t("status.missingImagesTitle", { count: prepared.missing.length }),
+          desc: t("status.missingImagesDesc"),
           missing: prepared.missing,
           actions: [
             {
-              label: "选择文件夹",
+              label: t("status.chooseFolder"),
               primary: true,
               onClick: async () => {
                 const res = await api.bindVaultDirectory().catch(() => null);
@@ -816,7 +860,7 @@
               }
             },
             {
-              label: "跳过图片继续",
+              label: t("status.skipImages"),
               primary: false,
               onClick: () => {
                 const resume = pendingTask;
@@ -824,7 +868,7 @@
                 void runImportTask(resume, { skipMissingImages: true, explicitMode: resume.explicitMode });
               }
             },
-            { label: "取消", primary: false, onClick: () => resetToIdle() }
+            { label: t("common.cancel"), primary: false, onClick: () => resetToIdle() }
           ]
         });
         return;
@@ -838,7 +882,7 @@
           if (info.stage === "upload") {
             showStatus({
               tone: "info",
-              title: info.processing ? "正在处理动图素材…" : "正在上传文章配图…",
+              title: info.processing ? t("status.processingGif") : t("status.uploadingImages"),
               meta: `${info.done}/${info.total} · ${info.percent}%`,
               desc: task.parsed.title || "",
               percent: Math.max(12, Math.round(info.percent * 0.85)),
@@ -864,18 +908,20 @@
       pendingTask = null;
 
       const sec = (result.totalMs / 1000).toFixed(1);
+      const sep = i18n?.getLanguage() === "en" ? ", " : "、";
+      const sentSep = i18n?.getLanguage() === "en" ? ". " : "。";
       const statItems = [];
-      if (result.coverApplied) statItems.push("封面");
-      if (result.imagesCount) statItems.push(`${result.imagesCount} 张图`);
-      if (result.tablesCount) statItems.push(`${result.tablesCount} 张表`);
-      const statsClause = statItems.length ? `已导入${statItems.join("、")}` : "正文排版已生成";
+      if (result.coverApplied) statItems.push(t("status.statCover"));
+      if (result.imagesCount) statItems.push(t("status.statImages", { count: result.imagesCount }));
+      if (result.tablesCount) statItems.push(t("status.statTables", { count: result.tablesCount }));
+      const statsClause = statItems.length ? t("status.importedClause", { items: statItems.join(sep) }) : t("status.bodyGenerated");
 
       const postReloadSummary = [
-        `${statsClause}${result.saved ? "，草稿已自动保存" : ""}`,
+        `${statsClause}${result.saved ? t("status.draftSavedSuffix") : ""}`,
         ...(result.notes || [])
       ]
         .filter(Boolean)
-        .join("。");
+        .join(sentSep);
 
       if (api.EDIT_PATH.test(api.route())) {
         setTab("outline");
@@ -894,9 +940,9 @@
         if (settings.autoReloadImages && result.saved) {
           showStatus({
             tone: "success",
-            title: "导入完成，正在刷新加载图片…",
+            title: t("status.doneReloadingTitle"),
             meta: `${sec}s`,
-            desc: `${statsClause}，草稿已保存。`,
+            desc: t("status.doneReloadingDesc", { clause: statsClause }),
             percent: 100,
             dismissible: false
           });
@@ -904,22 +950,23 @@
           return;
         }
 
-        const promptNotes = result.notes?.length ? `（${result.notes.join("；")}）` : "";
+        const noteJoiner = i18n?.getLanguage() === "en" ? "; " : "；";
+        const promptNotes = result.notes?.length ? ` (${result.notes.join(noteJoiner)})` : "";
         showStatus({
           tone: "success",
-          title: "导入完成",
+          title: t("status.doneTitle"),
           meta: `${sec}s`,
           desc: result.saved
-            ? `${statsClause}，图文已保存至草稿。刷新页面即可显示全部高清图片${promptNotes}。`
-            : `${statsClause}。请等待右上角显示草稿已保存后，刷新页面加载高清图片${promptNotes}。`,
+            ? t("status.doneSavedDesc", { clause: statsClause, notes: promptNotes })
+            : t("status.doneUnsavedDesc", { clause: statsClause, notes: promptNotes }),
           actions: [
             {
-              label: "立即刷新",
+              label: t("refresh.now"),
               primary: true,
               onClick: () => executeConfirmedReload()
             },
             {
-              label: "稍后刷新",
+              label: t("refresh.later"),
               primary: false,
               onClick: () => {
                 hideStatusBanner();
@@ -936,9 +983,9 @@
       el("xmd-refresh-bar").hidden = true;
       showStatus({
         tone: "success",
-        title: "导入完成",
+        title: t("status.doneTitle"),
         meta: `${sec}s`,
-        desc: `${postReloadSummary}。`,
+        desc: `${postReloadSummary}${i18n?.getLanguage() === "en" ? "." : "。"}`,
         actions: []
       });
       scheduleOutlineRefresh(40);
@@ -946,11 +993,11 @@
     } catch (error) {
       busy = false;
       activeController = null;
-      const canceled = signal.aborted || /已取消/u.test(error?.message || "");
+      const canceled = signal.aborted || /已取消|canceled/iu.test(error?.message || "");
       showStatus({
         tone: canceled ? "info" : "error",
-        title: canceled ? "已取消导入" : "导入未能完成",
-        desc: error?.message || "发生未知异常，请重试。"
+        title: canceled ? t("status.canceledTitle") : t("status.failedTitle"),
+        desc: error?.message || t("status.unknownError")
       });
       if (canceled) scheduleStatusAutoClear(2500);
     }
@@ -959,12 +1006,14 @@
   async function ingestMarkdownText(rawText, { filename = "", entry = "picker", transientEntries = [], baseDir = [] } = {}) {
     let parsed;
     try {
-      parsed = api.parseMarkdown(rawText, filename);
+      parsed = api.parseMarkdown(rawText, filename, {
+        inlineCodeBold: settings.inlineCodeBold !== false
+      });
     } catch (error) {
       showStatus({
         tone: "error",
-        title: "Markdown 解析失败",
-        desc: error.message || "请检查文件格式。"
+        title: t("status.mdParseFailed"),
+        desc: error.message || t("status.mdParseCheck")
       });
       return;
     }
@@ -993,8 +1042,8 @@
     if (file.size > MAX_MD_BYTES) {
       showStatus({
         tone: "error",
-        title: "文件过大",
-        desc: "请选择不超过 2 MB 的 Markdown 文稿。"
+        title: t("status.fileTooLarge"),
+        desc: t("status.fileTooLargeDesc")
       });
       return;
     }
@@ -1005,8 +1054,8 @@
     } catch {
       showStatus({
         tone: "error",
-        title: "读取文件失败",
-        desc: "无法读取所选 Markdown 文件。"
+        title: t("status.readFailed"),
+        desc: t("status.readFailedDesc")
       });
       return;
     }
@@ -1018,17 +1067,17 @@
 
   // --- Standalone Cover Actions (Inline inside the same dock) ---
 
-  async function runStandaloneCoverTask(rawFile, label = "设置文章封面") {
+  async function runStandaloneCoverTask(rawFile, label = t("coverTask.defaultLabel")) {
     if (busy || !rawFile) return;
     clearStatusTimer();
     busy = true;
     activeController = new AbortController();
     const { signal } = activeController;
 
-    const cancelAction = [{ label: "取消", primary: false, onClick: () => activeController?.abort() }];
+    const cancelAction = [{ label: t("common.cancel"), primary: false, onClick: () => activeController?.abort() }];
     showStatus({
       tone: "info",
-      title: `正在${label}…`,
+      title: t("coverTask.running", { label }),
       percent: 35,
       actions: cancelAction,
       dismissible: false
@@ -1055,15 +1104,15 @@
       if (!res?.applied) {
         showStatus({
           tone: "error",
-          title: "封面设置未完成",
-          desc: res?.note || "未找到封面上传入口，请确认已打开文章草稿编辑页。"
+          title: t("coverTask.incomplete"),
+          desc: res?.note || t("coverTask.noEntry")
         });
       } else {
         setTab("outline");
         showStatus({
           tone: "success",
-          title: "文章封面已更新",
-          desc: res.saved ? "封面已自动裁切并保存至草稿。" : "封面已应用至当前草稿。"
+          title: t("coverTask.updated"),
+          desc: res.saved ? t("coverTask.updatedSaved") : t("coverTask.updatedApplied")
         });
         scheduleStatusAutoClear(3500);
       }
@@ -1071,11 +1120,11 @@
     } catch (error) {
       busy = false;
       activeController = null;
-      const canceled = signal.aborted || /已取消/u.test(error?.message || "");
+      const canceled = signal.aborted || /已取消|canceled/iu.test(error?.message || "");
       showStatus({
         tone: canceled ? "info" : "error",
-        title: canceled ? "已取消设置封面" : "设置封面失败",
-        desc: error?.message || "请重试。"
+        title: canceled ? t("coverTask.canceled") : t("coverTask.failed"),
+        desc: error?.message || t("coverTask.retry")
       });
     }
   }
@@ -1086,8 +1135,8 @@
     if (!outline.mounted) {
       showStatus({
         tone: "attention",
-        title: "请先进入草稿编辑页",
-        desc: "打开一篇 X 文章草稿后即可一键生成 5:2 标题封面。"
+        title: t("coverTask.needEditorTitle"),
+        desc: t("coverTask.needEditorDesc")
       });
       return;
     }
@@ -1096,8 +1145,8 @@
       ctx?.title?.focus?.();
       showStatus({
         tone: "attention",
-        title: "请先填写文章标题",
-        desc: "在编辑器顶部输入标题（或导入文稿）后，即可按所选风格生成 5:2 封面图。"
+        title: t("coverTask.needTitle"),
+        desc: t("coverTask.needTitleDesc")
       });
       scheduleStatusAutoClear(4000);
       return;
@@ -1106,25 +1155,25 @@
     const h2Titles = outline.headings.filter((h) => h.level === 1).map((h) => h.text);
     const metaParts = [];
     if (outline.wordCount > 0) {
-      metaParts.push(`${outline.wordCount.toLocaleString()} 字`);
-      metaParts.push(`约 ${outline.readingMinutes} 分钟阅读`);
+      metaParts.push(t("card.words", { count: outline.wordCount.toLocaleString() }));
+      metaParts.push(t("card.readMins", { mins: outline.readingMinutes }));
     }
-    if (outline.imagesCount > 0) metaParts.push(`${outline.imagesCount} 张配图`);
-    if (outline.tablesCount > 0) metaParts.push(`${outline.tablesCount} 张表格`);
+    if (outline.imagesCount > 0) metaParts.push(t("card.images", { count: outline.imagesCount }));
+    if (outline.tablesCount > 0) metaParts.push(t("card.tables", { count: outline.tablesCount }));
     try {
       const cardFile = await api.renderCoverCard({
         title: draftTitle,
         subtitle: h2Titles.slice(0, 4).join("  ·  "),
-        badge: h2Titles.length >= 2 ? `深度长文 · 共 ${h2Titles.length} 节` : "深度长文 · 文章概览",
+        badge: h2Titles.length >= 2 ? t("card.sectionsBadge", { count: h2Titles.length }) : t("card.defaultBadge"),
         meta: metaParts.join(" · "),
         theme: settings.coverTheme || "midnight"
       });
-      await runStandaloneCoverTask(cardFile, "生成 5:2 概览封面");
+      await runStandaloneCoverTask(cardFile, t("coverTask.generateLabel"));
     } catch (err) {
       showStatus({
         tone: "error",
-        title: "生成封面失败",
-        desc: err?.message || "请重试。"
+        title: t("coverTask.generateFailed"),
+        desc: err?.message || t("coverTask.retry")
       });
     }
   }
@@ -1232,7 +1281,7 @@
     if (dot) dot.hidden = !hasCover;
     const badge = el("xmd-cover-badge");
     if (badge) {
-      badge.textContent = hasCover ? "已设置" : "未设置";
+      badge.textContent = hasCover ? t("cover.statusSet") : t("cover.statusUnset");
       badge.dataset.active = hasCover ? "true" : "false";
     }
   }
@@ -1270,19 +1319,19 @@
     detectTheme();
     syncCoverIndicators(snap.hasCover);
 
-    el("xmd-dock-title").textContent = "大纲";
-    el("xmd-import-pill-text").textContent = "导入";
+    el("xmd-dock-title").textContent = t("dock.outlineTitle");
+    el("xmd-import-pill-text").textContent = t("dock.import");
     const statsEl = el("xmd-dock-stats");
     statsEl.hidden = false;
     const isFoldedPill = dock.dataset.collapsed === "true";
     statsEl.textContent =
       snap.wordCount > 0
         ? isFoldedPill
-          ? `${snap.wordCount.toLocaleString()} 字`
-          : `${snap.wordCount.toLocaleString()} 字 · ${snap.readingMinutes} 分钟`
+          ? t("outline.words", { count: snap.wordCount.toLocaleString() })
+          : t("outline.wordsAndMin", { count: snap.wordCount.toLocaleString(), mins: snap.readingMinutes })
         : isFoldedPill
           ? ""
-          : "空白草稿";
+          : t("outline.emptyDraft");
     if (!statsEl.textContent) statsEl.hidden = true;
 
     const isEmptyDraft = !snap.title && !snap.hasCover && snap.wordCount === 0 && snap.imagesCount === 0 && snap.tablesCount === 0;
@@ -1297,11 +1346,12 @@
     }
 
     currentOutlineItems = [
-      { id: "__top__", level: 0, text: snap.title || "文章开头 / 封面区", element: snap.titleElement },
+      { id: "__top__", level: 0, text: snap.title || t("outline.topItem"), element: snap.titleElement },
       ...snap.headings
     ];
 
     const sig = JSON.stringify({
+      l: i18n?.getLanguage?.() || "zh-CN",
       t: snap.title,
       c: snap.hasCover,
       w: snap.wordCount > 0 ? 1 : 0,
@@ -1332,7 +1382,7 @@
           const tag = document.createElement("em");
           tag.className = "xmd-outline-top-tag";
           tag.dataset.ok = snap.hasCover ? "true" : "false";
-          tag.textContent = snap.hasCover ? "已设封面" : "设置封面";
+          tag.textContent = snap.hasCover ? t("cover.tagSet") : t("cover.tagUnset");
           tag.addEventListener("click", (ev) => {
             ev.stopPropagation();
             setTab("cover");
@@ -1351,16 +1401,16 @@
       if (snap.headings.length === 0 && snap.wordCount > 0) {
         const hint = document.createElement("li");
         hint.className = "xmd-outline-hint";
-        hint.textContent = "正文中暂未包含 H2 / H3 小节标题";
+        hint.textContent = t("outline.noHeadings");
         listEl.append(hint);
       }
 
       const footEl = el("xmd-outline-foot");
       const footParts = [];
-      if (snap.headings.length) footParts.push(`${snap.headings.length} 小节`);
-      if (snap.imagesCount) footParts.push(`${snap.imagesCount} 图`);
-      if (snap.tablesCount) footParts.push(`${snap.tablesCount} 表`);
-      if (snap.codesCount) footParts.push(`${snap.codesCount} 代码`);
+      if (snap.headings.length) footParts.push(t("outline.footSections", { count: snap.headings.length }));
+      if (snap.imagesCount) footParts.push(t("outline.footImages", { count: snap.imagesCount }));
+      if (snap.tablesCount) footParts.push(t("outline.footTables", { count: snap.tablesCount }));
+      if (snap.codesCount) footParts.push(t("outline.footCodes", { count: snap.codesCount }));
       if (footParts.length) {
         footEl.hidden = false;
         footEl.textContent = footParts.join(" · ");
@@ -1453,8 +1503,8 @@
       if (!extracted.markdownFile) {
         showStatus({
           tone: "error",
-          title: "未找到 Markdown 文件",
-          desc: "拖入的文件夹中没有识别到 .md 或 .markdown 文稿。"
+          title: t("status.noMdFound"),
+          desc: t("status.noMdFoundDesc")
         });
         return;
       }
@@ -1504,7 +1554,7 @@
     const file = coverFilePicker.files?.[0];
     coverFilePicker.value = "";
     if (file && !busy) {
-      void runStandaloneCoverTask(file, "上传并设置封面");
+      void runStandaloneCoverTask(file, t("coverTask.uploadLabel"));
     }
   });
 
@@ -1628,42 +1678,53 @@
 
   // --- Settings Sync ---
 
+  const optLanguage = el("xmd-opt-language");
   const optTable = el("xmd-opt-table");
   const optCover = el("xmd-opt-cover");
   const optAutoReload = el("xmd-opt-autoreload");
   const optAutoCrop = el("xmd-opt-autocrop");
+  const optInlineCodeBold = el("xmd-opt-inline-code-bold");
 
   function syncSettingsUi() {
+    optLanguage.value = ["auto", "zh-CN", "en"].includes(settings.language) ? settings.language : "auto";
     optTable.value = settings.tableMode || "native";
     const cm = settings.coverMode === "first-image" ? "smart" : settings.coverMode || "smart";
     optCover.value = ["smart", "auto-card", "frontmatter", "none"].includes(cm) ? cm : "smart";
     optAutoReload.checked = Boolean(settings.autoReloadImages);
     optAutoCrop.checked = settings.autoCropCover !== false;
+    optInlineCodeBold.checked = settings.inlineCodeBold !== false;
 
     const curTheme = settings.coverTheme || "midnight";
     dock.querySelectorAll("button[data-theme-val]").forEach((b) => {
       b.dataset.selected = b.dataset.themeVal === curTheme ? "true" : "false";
     });
-    el("xmd-quick-cover-text").textContent = coverModeShortLabel();
+    applyTranslations();
   }
 
   async function saveSettingsChange() {
     settings = {
       ...settings,
+      language: optLanguage.value,
       tableMode: optTable.value,
       coverMode: optCover.value,
       autoReloadImages: optAutoReload.checked,
       autoCropCover: optAutoCrop.checked,
+      inlineCodeBold: optInlineCodeBold.checked,
       coverPolicyV2: true
     };
-    el("xmd-quick-cover-text").textContent = coverModeShortLabel();
+    applyTranslations();
+    await refreshVaultUi().catch(() => {});
+    lastOutlineSig = "";
+    if (api.EDIT_PATH.test(api.route())) refreshOutlineUi();
     await api.request("settings-set", { settings }).catch(() => {});
   }
 
+  optLanguage.addEventListener("change", saveSettingsChange);
   optTable.addEventListener("change", saveSettingsChange);
   optCover.addEventListener("change", saveSettingsChange);
   optAutoReload.addEventListener("change", saveSettingsChange);
   optAutoCrop.addEventListener("change", saveSettingsChange);
+  optInlineCodeBold.addEventListener("change", saveSettingsChange);
 
   // --- Route & Mount Lifecycle ---
 
@@ -1704,7 +1765,7 @@
         el("xmd-btn-cover").hidden = false;
         el("xmd-btn-fold").hidden = false;
         el("xmd-dock-stats").hidden = false;
-        el("xmd-settings-back").textContent = "返回";
+        el("xmd-settings-back").textContent = t("common.back");
         activeTab = "outline";
         dock.dataset.collapsed = settings.outlineCollapsed ? "true" : "false";
         el("xmd-view-outline").hidden = false;
@@ -1717,13 +1778,13 @@
         scheduleOutlineRefresh(80);
       } else {
         // On /compose/articles list route: default to clean circular floating orb!
-        el("xmd-dock-title").textContent = "轻章 PaperKit";
+        el("xmd-dock-title").textContent = t("brand.name");
         el("xmd-dock-stats").textContent = "";
         el("xmd-dock-stats").hidden = true;
-        el("xmd-import-pill-text").textContent = "导入";
+        el("xmd-import-pill-text").textContent = t("dock.import");
         el("xmd-btn-cover").hidden = true;
         el("xmd-btn-fold").hidden = false;
-        el("xmd-settings-back").textContent = "返回";
+        el("xmd-settings-back").textContent = t("common.back");
         activeTab = "outline";
         dock.dataset.collapsed = "true";
         el("xmd-view-outline").hidden = true;
@@ -1739,8 +1800,7 @@
 
   async function init() {
     document.body.append(dropOverlay, dock, mdPicker, fallbackDirPicker, singleImagePicker, coverFilePicker);
-    const ver = globalThis.chrome?.runtime?.getManifest?.().version;
-    if (ver) el("xmd-ver-text").textContent = `轻章 PaperKit v${ver}`;
+    applyTranslations();
     wireDockDrag();
 
     // Mount immediately without waiting for async storage / IndexedDB calls!
@@ -1774,6 +1834,18 @@
     lastMountedStateKey = "";
     syncMount();
 
+    globalThis.chrome?.storage?.onChanged?.addListener((changes, areaName) => {
+      if (areaName !== "local" || !changes["xmd:settings:v2"]) return;
+      const next = changes["xmd:settings:v2"].newValue;
+      if (next && typeof next === "object") {
+        settings = { ...settings, ...next };
+        syncSettingsUi();
+        void refreshVaultUi().catch(() => {});
+        lastOutlineSig = "";
+        if (api.EDIT_PATH.test(api.route())) refreshOutlineUi();
+      }
+    });
+
     try {
       const rawToast = sessionStorage.getItem("xmd:hydrated-toast");
       if (rawToast) {
@@ -1782,9 +1854,9 @@
         if (toast && Date.now() - toast.at < 30000 && toast.route === api.route()) {
           showStatus({
             tone: "success",
-            title: "导入完成",
+            title: t("status.doneTitle"),
             meta: toast.meta || "",
-            desc: toast.desc ? `${toast.desc}。` : ""
+            desc: toast.desc ? `${toast.desc}${i18n?.getLanguage() === "en" ? "." : "。"}` : ""
           });
           scheduleStatusAutoClear(4500);
         }

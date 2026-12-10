@@ -2,6 +2,7 @@
   "use strict";
 
   const api = (globalThis.xMd = globalThis.xMd || {});
+  const t = (key, vars) => (globalThis.xMdI18n ? globalThis.xMdI18n.t(key, vars) : key);
 
   const LIST_PATH = "/compose/articles";
   const ARTICLE_ROUTE_RE = /^\/(?:compose\/articles?(?:\/.*)?|i\/(?:jf\/)?articles?(?:\/.*)?|articles?(?:\/.*)?)$/iu;
@@ -9,7 +10,7 @@
   const CREATE_SELECTOR =
     'main button[aria-label="create"], main button[aria-label="Create"], main button[aria-label="创建"], main button[aria-label="Write"], main button[aria-label="撰写"], button[aria-label="Write"], a[href*="/compose/articles"]';
   const COMPOSER_SELECTOR =
-    '[data-testid="composer"][contenteditable="true"], .public-DraftEditor-content[contenteditable="true"]:not([data-testid^="tweetTextarea"])';
+    '[data-article-part="body"][contenteditable="true"], .x-article-editor[contenteditable="true"], [data-lexical-editor="true"][contenteditable="true"], [data-testid="composer"][contenteditable="true"], .public-DraftEditor-content[contenteditable="true"]:not([data-testid^="tweetTextarea"])';
   const BUTTON_SELECTOR = 'button, [role="button"]';
   const IMAGE_PREVIEW_SELECTOR = 'img, [role="img"], [style*="background-image"]';
 
@@ -21,7 +22,7 @@
   async function until(check, timeoutMs, message, signal) {
     const deadline = performance.now() + timeoutMs;
     while (performance.now() < deadline) {
-      if (signal?.aborted) throw new Error("导入已取消。");
+      if (signal?.aborted) throw new Error(t("plan.canceled"));
       const res = await check();
       if (res) return res;
       await wait(45);
@@ -32,6 +33,7 @@
   function findTitleField(region) {
     if (!region) return null;
     return (
+      region.querySelector('[data-article-part="title"]') ||
       region.querySelector('textarea[name="文章标题"], textarea[name="Article Title"]') ||
       region.querySelector('input[name="文章标题"], input[name="Article Title"]') ||
       region.querySelector('textarea[placeholder*="标题"], textarea[placeholder*="Title" i]') ||
@@ -174,13 +176,13 @@
 
   async function ensureOpenDraft(signal, onStatus) {
     if (EDIT_PATH.test(route())) {
-      return until(() => editorContext(), 10000, "X 文章编辑器尚未加载完成，请稍候重试。", signal);
+      return until(() => editorContext(), 10000, t("editor.notReady"), signal);
     }
     if (!isArticleRoute()) {
-      throw new Error("请在 X 文章列表页或草稿编辑页导入。");
+      throw new Error(t("editor.wrongRoute"));
     }
 
-    onStatus?.("正在新建 X 文章草稿…");
+    onStatus?.(t("editor.creatingDraft"));
     const createBtn =
       [...document.querySelectorAll(CREATE_SELECTOR)].find(
         (btn) => visible(btn) && !btn.disabled && btn.getAttribute("aria-disabled") !== "true"
@@ -195,20 +197,20 @@
         "New article"
       ]);
     if (!createBtn) {
-      throw new Error("未找到「新建文章」按钮，请确认当前账号已开通 X Articles，或手动点进空白草稿后再导入。");
+      throw new Error(t("editor.createBtnMissing"));
     }
 
     const prevBodies = new Set(document.querySelectorAll(COMPOSER_SELECTOR));
     createBtn.click();
 
-    await until(() => EDIT_PATH.test(route()), 15000, "等待 X 创建新草稿超时，请手动新建一篇草稿后重试。", signal);
+    await until(() => EDIT_PATH.test(route()), 15000, t("editor.createTimeout"), signal);
     return until(
       () => {
         const ctx = editorContext();
         return ctx && !prevBodies.has(ctx.body) ? ctx : null;
       },
       12000,
-      "新草稿编辑器加载超时，请刷新后重试。",
+      t("editor.draftTimeout"),
       signal
     );
   }
@@ -223,7 +225,7 @@
       const removeBtn = findMatchingButton(ctx.region, ["移除照片", "删除照片", "Remove photo", "Remove image"]);
       if (removeBtn && (!ctx.body || Boolean(removeBtn.compareDocumentPosition(ctx.body) & Node.DOCUMENT_POSITION_FOLLOWING))) {
         removeBtn.click();
-        await until(() => findCoverFileInput(ctx), 3000, "等待封面槽位重置", signal).catch(() => {});
+        await until(() => findCoverFileInput(ctx), 3000, t("editor.resetCoverSlot"), signal).catch(() => {});
       }
     }
 
@@ -244,13 +246,13 @@
       }
     }
 
-    if (!input) return { applied: false, note: "未找到封面上传入口，已跳过封面。" };
+    if (!input) return { applied: false, note: t("editor.noCoverInput") };
 
     const visibleDialogs = () => [...document.querySelectorAll('[role="dialog"]')].filter(visible);
     const prevDialogs = new Set(visibleDialogs());
     const coverStartedAt = performance.now();
 
-    onStatus?.("正在上传文章封面…");
+    onStatus?.(t("editor.uploadingCover"));
     setNativeFileInput(input, coverFile);
 
     let cropDialog = null;
@@ -261,7 +263,7 @@
             (dlg) => !prevDialogs.has(dlg) && findMatchingButton(dlg, ["应用", "完成", "保存", "Apply", "Done", "Save"])
           ),
         8000,
-        "未检测到封面裁切框",
+        t("editor.noCropDialog"),
         signal
       );
     } catch {
@@ -274,17 +276,17 @@
         const applyBtn = findMatchingButton(cropDialog, ["应用", "完成", "保存", "Apply", "Done", "Save"]);
         if (applyBtn) {
           applyBtn.click();
-          await until(() => !visible(cropDialog), 10000, "等待封面裁切完成超时。", signal).catch(() => {});
+          await until(() => !visible(cropDialog), 10000, t("editor.cropTimeout"), signal).catch(() => {});
         }
       } else {
-        onStatus?.("请在 X 弹出的裁切框中点击「应用」确认封面…");
-        await until(() => !visible(cropDialog), 180000, "等待手动确认封面超时。", signal);
+        onStatus?.(t("editor.manualCrop"));
+        await until(() => !visible(cropDialog), 180000, t("editor.manualCropTimeout"), signal);
       }
     }
 
     // Wait for X to finish uploading the cropped cover blob AND persist ArticleEntityUpdateCoverMedia!
     // Otherwise an immediate location.reload() for inline media hydration would abort the cover save.
-    onStatus?.("正在保存文章封面…");
+    onStatus?.(t("editor.savingCover"));
     const coverSaveTimeout = 15000;
     const coverSaveRes = await api
       .bridgeCall(
@@ -296,13 +298,13 @@
       .catch(() => ({ saved: false }));
 
     if (coverSaveRes?.error) {
-      return { applied: false, note: `封面保存失败：${coverSaveRes.error}` };
+      return { applied: false, note: t("editor.saveCoverFailed", { msg: coverSaveRes.error }) };
     }
     if (!coverSaveRes?.saved) {
       await until(() => {
         const live = editorContext();
         return live && hasCoverMedia(live);
-      }, 4500, "等待封面预览超时", signal).catch(() => {});
+      }, 4500, t("editor.coverPreviewTimeout"), signal).catch(() => {});
     }
 
     return { applied: true, saved: Boolean(coverSaveRes?.saved) };
@@ -367,8 +369,12 @@
 
     // Structural element counts inside editor root
     const tablesCount = ctx.root.querySelectorAll("table").length;
-    const codesCount = ctx.root.querySelectorAll('pre, [data-testid="markdown-code-block"]').length;
-    const mediaFigures = [...ctx.root.querySelectorAll('figure, [data-media-id], [contenteditable="false"]')].filter(
+    const codesCount = ctx.root.querySelectorAll(
+      'pre, [data-testid="markdown-code-block"], [data-lexical-editor="true"] > code, .x-article-editor > code'
+    ).length;
+    const mediaFigures = [
+      ...ctx.root.querySelectorAll('figure, [data-media-id], [data-lexical-decorator="true"], [contenteditable="false"]')
+    ].filter(
       (el) =>
         !el.querySelector("table, pre, hr, [data-testid='tweet']") &&
         Boolean(el.querySelector('img, video, [role="progressbar"]'))
@@ -428,14 +434,14 @@
         if (item.mediaId) {
           mediaIdBySlot.set(item.slotId, item.mediaId);
         } else {
-          failed.push(`${item.file?.name || "图片"}（${item.uploadError || "上传失败"}）`);
+          failed.push(`${item.file?.name || t("editor.imageFallbackName")} (${item.uploadError || t("editor.uploadFailedFallback")})`);
         }
       }
       if (failed.length === plan.imageItems.length) {
-        throw new Error(`图片上传失败：${failed[0]}`);
+        throw new Error(t("editor.imageUploadFailed", { msg: failed[0] }));
       }
       if (failed.length > 0) {
-        notes.push(`${failed.length} 张图片上传失败已跳过：${failed.slice(0, 2).join("、")}`);
+        notes.push(t("editor.imagesSkipped", { count: failed.length, list: failed.slice(0, 2).join(", ") }));
       }
     }
 
@@ -452,14 +458,14 @@
       const maxLen = ctx.title.maxLength > 0 ? ctx.title.maxLength : 100;
       const fitted = fitGraphemes(plan.title, maxLen);
       if (fitted.truncated) {
-        notes.push(`标题超出上限，已自动裁剪为 ${maxLen} 字。`);
+        notes.push(t("editor.titleTruncated", { max: maxLen }));
       }
       setNativeInputValue(ctx.title, fitted.value);
       await wait(60);
     }
 
     // Step 4: One-shot full-article AST + MEDIA entity injection (< 50ms)
-    onStatus?.("正在写入正文与排版…");
+    onStatus?.(t("editor.writingBody"));
     const injectStarted = performance.now();
     const injectResult = await api.bridgeCall(
       "inject-article",
@@ -483,7 +489,7 @@
     }
 
     // Step 6: Wait specifically for verified ArticleEntityUpdateContent carrying our full block count & mediaIds
-    onStatus?.("正在保存草稿至云端…");
+    onStatus?.(t("editor.savingDraft"));
     const saveTimeout = mediaIdBySlot.size > 0 ? 18000 : 8000;
     const saveRes = await api
       .bridgeCall(
@@ -495,7 +501,7 @@
       .catch(() => ({ saved: false }));
 
     if (saveRes?.error) {
-      throw new Error(`X 云端保存返回错误：${saveRes.error}`);
+      throw new Error(t("editor.saveDraftFailed", { msg: saveRes.error }));
     }
 
     let autoHydrateMedia = false;

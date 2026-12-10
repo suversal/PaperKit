@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaperKit Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="pk-opt-shell">
+    <header class="pk-opt-header">
+      <div class="pk-opt-brand">
+        <img src="icons/icon-48.png" alt="" width="28" height="28" class="pk-opt-logo">
+        <div>
+          <h1 id="pk-brand-name">轻章 PaperKit</h1>
+          <p id="pk-brand-tagline">X 长文排版、封面生成与大纲</p>
+        </div>
+      </div>
+      <span class="pk-opt-badge" id="pk-saved-badge" hidden>已保存</span>
+    </header>
+
+    <section class="pk-opt-body">
+      <label class="pk-field">
+        <span class="pk-field-label" data-i18n="settings.languageLabel">界面语言</span>
+        <select id="pk-opt-language">
+          <option value="auto" data-i18n="settings.lang.auto">跟随浏览器 (Auto)</option>
+          <option value="zh-CN" data-i18n="settings.lang.zh">简体中文</option>
+          <option value="en" data-i18n="settings.lang.en">English</option>
+        </select>
+      </label>
+
+      <label class="pk-field">
+        <span class="pk-field-label" data-i18n="cover.autoLabel">导入时自动设置封面</span>
+        <select id="pk-opt-cover">
+          <option value="smart" data-i18n="cover.mode.smart">智能封面（有图取首图，无图自动生成概览封面）</option>
+          <option value="auto-card" data-i18n="cover.mode.autoCard">始终自动生成含文章概览的 5:2 封面</option>
+          <option value="frontmatter" data-i18n="cover.mode.frontmatter">仅使用文档开头指定的 cover 属性</option>
+          <option value="none" data-i18n="cover.mode.none">不自动设置封面</option>
+        </select>
+      </label>
+
+      <div class="pk-field">
+        <span class="pk-field-label" data-i18n="cover.themeLabel">标题封面配色风格</span>
+        <div class="pk-theme-pills" id="pk-theme-pills">
+          <button type="button" class="pk-theme-pill" data-theme-val="midnight" data-i18n="cover.theme.midnight">极夜黑金</button>
+          <button type="button" class="pk-theme-pill" data-theme-val="ocean" data-i18n="cover.theme.ocean">深空蓝紫</button>
+          <button type="button" class="pk-theme-pill" data-theme-val="paper" data-i18n="cover.theme.paper">极简白昼</button>
+        </div>
+      </div>
+
+      <label class="pk-field">
+        <span class="pk-field-label" data-i18n="settings.tableLabel">表格转换方式</span>
+        <select id="pk-opt-table">
+          <option value="native" data-i18n="settings.table.native">原生表格（推荐）</option>
+          <option value="image" data-i18n="settings.table.image">转为高清图片</option>
+        </select>
+      </label>
+
+      <div class="pk-checks">
+        <label class="pk-check-row">
+          <input type="checkbox" id="pk-opt-autoreload">
+          <span data-i18n="settings.autoReload">导入含图文章后自动刷新加载图片</span>
+        </label>
+        <label class="pk-check-row">
+          <input type="checkbox" id="pk-opt-autocrop" checked>
+          <span data-i18n="settings.autoCrop">上传封面时自动确认默认裁切</span>
+        </label>
+        <label class="pk-check-row">
+          <input type="checkbox" id="pk-opt-inline-code-bold" checked>
+          <span data-i18n="settings.inlineCodeBold">行内代码去反引号并加粗显示</span>
+        </label>
+      </div>
+    </section>
+
+    <footer class="pk-opt-footer">
+      <span class="pk-ver" id="pk-ver">v1.0.1</span>
+      <button type="button" class="pk-link-btn" id="pk-open-articles" data-i18n="common.openArticles">打开 X Articles</button>
+    </footer>
+  </main>
+
+  <script src="i18n.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
