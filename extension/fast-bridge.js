@@ -1700,6 +1700,76 @@
     return { compiledNodes, imagesBound };
   }
 
+  function getLexicalTopLevelKeys(state) {
+    const nodeMap = state?._nodeMap;
+    const root = nodeMap?.get("root");
+    if (!root) return [];
+    if (typeof root.getChildrenKeys === "function") {
+      try {
+        return state.read(() => root.getChildrenKeys());
+      } catch {
+        // Fall through to internal fields.
+      }
+    }
+    if (Array.isArray(root.__children)) return [...root.__children];
+    const keys = [];
+    let curKey = root.__first;
+    for (let guard = 0; curKey && guard < 10000; guard += 1) {
+      keys.push(curKey);
+      curKey = nodeMap.get(curKey)?.__next || null;
+    }
+    return keys;
+  }
+
+  function findLexicalSelectionBlockIndex(editor, body) {
+    try {
+      const state = editor.getEditorState();
+      const nodeMap = state?._nodeMap;
+      const topKeys = getLexicalTopLevelKeys(state);
+      const sel = state?._selection;
+      const anchorKey = sel?.anchor?.key || sel?.focus?.key;
+      if (anchorKey && nodeMap && topKeys.length) {
+        if (anchorKey === "root") {
+          const off = Number(sel?.anchor?.offset);
+          if (Number.isInteger(off) && off >= 0 && off <= topKeys.length) {
+            return { index: Math.min(off, topKeys.length - 1), atRootOffset: off };
+          }
+        } else {
+          let cur = nodeMap.get(anchorKey);
+          for (let guard = 0; cur && guard < 30; guard += 1) {
+            if (cur.__parent === "root") {
+              const idx = topKeys.indexOf(cur.__key);
+              if (idx >= 0) return { index: idx, atRootOffset: -1 };
+              break;
+            }
+            cur = cur.__parent ? nodeMap.get(cur.__parent) : null;
+          }
+        }
+      }
+    } catch {
+      // Fall through to DOM selection fallback.
+    }
+
+    try {
+      const domSel = window.getSelection?.();
+      let node = domSel?.anchorNode;
+      if (node && body?.contains(node)) {
+        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+        while (node && node.parentElement && node.parentElement !== body) {
+          node = node.parentElement;
+        }
+        if (node && node.parentElement === body) {
+          const idx = Array.prototype.indexOf.call(body.children, node);
+          if (idx >= 0) return { index: idx, atRootOffset: -1 };
+        }
+      }
+    } catch {
+      // Ignore DOM selection errors.
+    }
+
+    return { index: -1, atRootOffset: -1 };
+  }
+
   async function injectArticleLexical(found, payload) {
     const { body, editor } = found;
     const mode = payload.mode || "replace";
@@ -1714,19 +1784,38 @@
     }
 
     let targetNodes;
+    let focusBlockIndex = -1;
     if (mode === "insert") {
       const currentJson = editor.getEditorState().toJSON();
       const existing = Array.isArray(currentJson?.root?.children) ? [...currentJson.root.children] : [];
-      while (existing.length && isEmptyLexicalParagraph(existing.at(-1))) {
-        existing.pop();
+      const selPos = findLexicalSelectionBlockIndex(editor, body);
+
+      if (selPos.atRootOffset >= 0 && selPos.atRootOffset <= existing.length) {
+        const before = existing.slice(0, selPos.atRootOffset);
+        const after = existing.slice(selPos.atRootOffset);
+        targetNodes = [...before, ...compiledNodes, ...after];
+        focusBlockIndex = before.length + compiledNodes.length - 1;
+      } else if (selPos.index >= 0 && selPos.index < existing.length) {
+        const isEmptyAnchor = isEmptyLexicalParagraph(existing[selPos.index]);
+        const before = isEmptyAnchor ? existing.slice(0, selPos.index) : existing.slice(0, selPos.index + 1);
+        const after = existing.slice(selPos.index + 1);
+        targetNodes = [...before, ...compiledNodes, ...after];
+        focusBlockIndex = before.length + compiledNodes.length - 1;
+      } else {
+        while (existing.length && isEmptyLexicalParagraph(existing.at(-1))) {
+          existing.pop();
+        }
+        targetNodes = [...existing, ...compiledNodes];
       }
-      targetNodes = [...existing, ...compiledNodes];
     } else {
       targetNodes = [...compiledNodes];
     }
 
     if (!isEmptyLexicalParagraph(targetNodes.at(-1))) {
       targetNodes.push(makeLexicalParagraph([]));
+    }
+    if (focusBlockIndex < 0 || focusBlockIndex >= targetNodes.length) {
+      focusBlockIndex = targetNodes.length - 1;
     }
 
     expectedMinContentBlocks = Math.max(1, targetNodes.length - 1);
@@ -1765,10 +1854,12 @@
             const root = editor._pendingEditorState?._nodeMap?.get("root");
             if (root && typeof root.getWritable === "function") {
               root.getWritable();
-              const last = typeof root.getLastChild === "function" ? root.getLastChild() : null;
-              if (last && typeof last.selectEnd === "function") {
+              const target =
+                (typeof root.getChildAtIndex === "function" ? root.getChildAtIndex(focusBlockIndex) : null) ||
+                (typeof root.getLastChild === "function" ? root.getLastChild() : null);
+              if (target && typeof target.selectEnd === "function") {
                 try {
-                  last.selectEnd();
+                  target.selectEnd();
                 } catch {
                   // Ignore selection errors.
                 }
@@ -2092,12 +2183,28 @@
         const json = lexicalFound.editor.getEditorState().toJSON();
         const children = Array.isArray(json?.root?.children) ? json.root.children : [];
         const substantive = children.filter((node) => !isEmptyLexicalParagraph(node));
+        let hasSelectionAll = false;
+        if (substantive.length > 0) {
+          const domSel = window.getSelection?.();
+          if (
+            domSel &&
+            !domSel.isCollapsed &&
+            lexicalFound.body?.contains(domSel.anchorNode) &&
+            lexicalFound.body?.contains(domSel.focusNode)
+          ) {
+            const selLen = String(domSel.toString() || "").replace(/\s+/gu, "").length;
+            const bodyLen = String(lexicalFound.body.innerText || lexicalFound.body.textContent || "").replace(/\s+/gu, "").length;
+            if (bodyLen > 0 && selLen >= bodyLen) {
+              hasSelectionAll = true;
+            }
+          }
+        }
         return {
           mounted: true,
           settled: true,
           isEmpty: substantive.length === 0,
           blockCount: substantive.length,
-          hasSelectionAll: false,
+          hasSelectionAll,
           engine: "lexical"
         };
       } catch {

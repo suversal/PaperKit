@@ -137,17 +137,50 @@
     );
   }
 
+  function isCoverBannerPreview(el) {
+    if (!el || !visible(el)) return false;
+    if (el.closest('[data-article-part="byline"], [data-article-part="header-start"], [data-article-part="header-end"]')) {
+      return false;
+    }
+    const src = el.getAttribute("src") || el.style?.backgroundImage || "";
+    if (/profile_images/iu.test(src)) return false;
+    const rect = el.getBoundingClientRect?.();
+    if (rect && (rect.width < 120 || rect.height < 60)) return false;
+    return true;
+  }
+
   function hasCoverMedia(ctx) {
     if (!ctx?.region) return false;
-    const removeBtn = findMatchingButton(ctx.region, ["移除照片", "删除照片", "Remove photo", "Remove image"]);
-    if (removeBtn) return true;
+    const removeBtn = findMatchingButton(ctx.region, [
+      "移除照片",
+      "删除照片",
+      "移除封面",
+      "删除封面",
+      "Remove photo",
+      "Remove image",
+      "Remove cover"
+    ]);
+    if (
+      removeBtn &&
+      (!ctx.body || Boolean(removeBtn.compareDocumentPosition(ctx.body) & Node.DOCUMENT_POSITION_FOLLOWING))
+    ) {
+      return true;
+    }
+    const addCoverBtn = findMatchingButton(ctx.region, ["添加封面", "Add cover", "Add cover image"]);
+    if (
+      addCoverBtn &&
+      (!ctx.body || Boolean(addCoverBtn.compareDocumentPosition(ctx.body) & Node.DOCUMENT_POSITION_FOLLOWING))
+    ) {
+      return false;
+    }
     const input = findCoverFileInput(ctx);
     for (
       let node = input?.parentElement;
-      node && node !== ctx.region && !node.contains(ctx.body);
+      node && node !== ctx.region && !node.contains(ctx.body) && (!ctx.title || !node.contains(ctx.title));
       node = node.parentElement
     ) {
-      if (node.querySelector(IMAGE_PREVIEW_SELECTOR)) return true;
+      const previews = [...node.querySelectorAll(IMAGE_PREVIEW_SELECTOR)];
+      if (previews.some(isCoverBannerPreview)) return true;
     }
     return false;
   }
