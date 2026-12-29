@@ -30,6 +30,7 @@
     tableMode: "native",
     coverMode: "smart",
     coverTheme: "midnight",
+    autoFormatPaste: true,
     autoCropCover: true,
     inlineCodeBold: true,
     autoReloadImages: false,
@@ -220,6 +221,10 @@
         </label>
 
         <div class="xmd-checks-group">
+          <label class="xmd-check-row">
+            <input type="checkbox" id="xmd-opt-auto-format-paste" checked>
+            <span data-i18n="settings.autoFormatPaste">粘贴剪贴板内容时自动格式化 Markdown</span>
+          </label>
           <label class="xmd-check-row">
             <input type="checkbox" id="xmd-opt-autoreload">
             <span data-i18n="settings.autoReload">导入含图文章后自动刷新加载图片</span>
@@ -763,7 +768,7 @@
               onClick: () => {
                 const t = pendingTask;
                 pendingTask = null;
-                void runImportTask(t, { explicitMode: "insert" });
+                void runImportTask(t, { explicitMode: "append" });
               }
             },
             { label: t("common.cancel"), primary: false, onClick: () => resetToIdle() }
@@ -877,6 +882,7 @@
       const result = await api.executeArticleImport(prepared.plan, {
         mode,
         autoCropCover: settings.autoCropCover !== false,
+        cursorHint: task.cursorHint || null,
         signal,
         onProgress(info) {
           if (info.stage === "upload") {
@@ -1003,7 +1009,10 @@
     }
   }
 
-  async function ingestMarkdownText(rawText, { filename = "", entry = "picker", transientEntries = [], baseDir = [] } = {}) {
+  async function ingestMarkdownText(
+    rawText,
+    { filename = "", entry = "picker", transientEntries = [], baseDir = [], cursorHint = null } = {}
+  ) {
     let parsed;
     try {
       parsed = api.parseMarkdown(rawText, filename, {
@@ -1021,7 +1030,8 @@
     let defaultMode = "replace";
     if (entry === "paste" && api.EDIT_PATH.test(api.route())) {
       const draftStatus = await api.getDraftStatus();
-      if (!draftStatus.isEmpty && !draftStatus.hasSelectionAll) {
+      const selectedAll = Boolean(cursorHint?.hasSelectionAll || draftStatus.hasSelectionAll);
+      if (!draftStatus.isEmpty && !selectedAll) {
         defaultMode = "insert";
       }
     }
@@ -1031,6 +1041,7 @@
       sourceFilename: filename,
       entry,
       defaultMode,
+      cursorHint,
       transientEntries,
       baseDir,
       replacements: new Map()
@@ -1432,6 +1443,7 @@
   document.addEventListener(
     "paste",
     (event) => {
+      if (settings.autoFormatPaste === false) return;
       if (!event.isTrusted || busy || !api.EDIT_PATH.test(api.route()) || !event.clipboardData) return;
       const ctx = api.editorContext();
       if (!ctx) return;
@@ -1447,9 +1459,11 @@
       if (!text || text.length > MAX_MD_BYTES) return;
       if (!mdData && !api.looksLikeMarkdown(text)) return;
 
+      const cursorHint = inBody ? api.captureCursorHint(ctx, event.target) : null;
+
       event.preventDefault();
       event.stopImmediatePropagation();
-      void ingestMarkdownText(text, { filename: "", entry: "paste" });
+      void ingestMarkdownText(text, { filename: "", entry: "paste", cursorHint });
     },
     true
   );
@@ -1681,6 +1695,7 @@
   const optLanguage = el("xmd-opt-language");
   const optTable = el("xmd-opt-table");
   const optCover = el("xmd-opt-cover");
+  const optAutoFormatPaste = el("xmd-opt-auto-format-paste");
   const optAutoReload = el("xmd-opt-autoreload");
   const optAutoCrop = el("xmd-opt-autocrop");
   const optInlineCodeBold = el("xmd-opt-inline-code-bold");
@@ -1690,6 +1705,7 @@
     optTable.value = settings.tableMode || "native";
     const cm = settings.coverMode === "first-image" ? "smart" : settings.coverMode || "smart";
     optCover.value = ["smart", "auto-card", "frontmatter", "none"].includes(cm) ? cm : "smart";
+    optAutoFormatPaste.checked = settings.autoFormatPaste !== false;
     optAutoReload.checked = Boolean(settings.autoReloadImages);
     optAutoCrop.checked = settings.autoCropCover !== false;
     optInlineCodeBold.checked = settings.inlineCodeBold !== false;
@@ -1707,6 +1723,7 @@
       language: optLanguage.value,
       tableMode: optTable.value,
       coverMode: optCover.value,
+      autoFormatPaste: optAutoFormatPaste.checked,
       autoReloadImages: optAutoReload.checked,
       autoCropCover: optAutoCrop.checked,
       inlineCodeBold: optInlineCodeBold.checked,
@@ -1722,6 +1739,7 @@
   optLanguage.addEventListener("change", saveSettingsChange);
   optTable.addEventListener("change", saveSettingsChange);
   optCover.addEventListener("change", saveSettingsChange);
+  optAutoFormatPaste.addEventListener("change", saveSettingsChange);
   optAutoReload.addEventListener("change", saveSettingsChange);
   optAutoCrop.addEventListener("change", saveSettingsChange);
   optInlineCodeBold.addEventListener("change", saveSettingsChange);

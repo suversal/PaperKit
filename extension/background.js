@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   language: "auto",           // "auto" | "zh-CN" | "en"
   tableMode: "native",        // "native" | "image"
   coverMode: "frontmatter",   // "frontmatter" | "first-image" | "none"
+  autoFormatPaste: true,      // Auto-format Markdown when pasting from clipboard
   autoCropCover: true,        // Auto-confirm X's default cover crop dialog
   inlineCodeBold: true        // Strip backticks and bold inline code spans
 };

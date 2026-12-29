@@ -1721,53 +1721,147 @@
     return keys;
   }
 
-  function findLexicalSelectionBlockIndex(editor, body) {
+  function extractLexicalNodeText(node) {
+    if (!node || typeof node !== "object") return "";
+    if (node.type === "text") return String(node.text || "");
+    if (Array.isArray(node.children)) {
+      return node.children.map(extractLexicalNodeText).join("");
+    }
+    return "";
+  }
+
+  function resolveLexicalHintIndex(cursorHint, existing) {
+    if (!cursorHint || typeof cursorHint !== "object" || !Array.isArray(existing)) return null;
+    if (Number.isInteger(cursorHint.atRootOffset) && cursorHint.atRootOffset >= 0) {
+      const off = Math.min(cursorHint.atRootOffset, existing.length);
+      return {
+        index: existing.length > 0 ? Math.min(off, existing.length - 1) : 0,
+        atRootOffset: off,
+        atBlockStart: false
+      };
+    }
+    if (Number.isInteger(cursorHint.blockIndex) && cursorHint.blockIndex >= 0 && existing.length > 0) {
+      let idx = Math.min(cursorHint.blockIndex, existing.length - 1);
+      const hintText = String(cursorHint.blockText || "").replace(/\s+/gu, " ").trim();
+      if (hintText && cursorHint.totalBlocks !== existing.length) {
+        const normExisting = (n) => extractLexicalNodeText(n).replace(/[\u200B\uFEFF]/gu, "").replace(/\s+/gu, " ").trim();
+        if (!normExisting(existing[idx]).includes(hintText.slice(0, 40))) {
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          for (let i = 0; i < existing.length; i += 1) {
+            const t = normExisting(existing[i]);
+            if (t && (t === hintText || t.includes(hintText.slice(0, 40)))) {
+              const dist = Math.abs(i - cursorHint.blockIndex);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+              }
+            }
+          }
+          if (bestIdx >= 0) idx = bestIdx;
+        }
+      }
+      return {
+        index: idx,
+        atRootOffset: -1,
+        atBlockStart: Boolean(cursorHint.atBlockStart)
+      };
+    }
+    return null;
+  }
+
+  function findLexicalSelectionBlockIndex(editor, body, cursorHint = null, existing = null) {
+    const hinted = resolveLexicalHintIndex(cursorHint, existing);
+    if (hinted) return hinted;
+
+    const rootEl = (typeof editor.getRootElement === "function" && editor.getRootElement()) || body;
+    const state = editor.getEditorState();
+    const topKeys = getLexicalTopLevelKeys(state);
+
+    // 1. Prefer live DOM selection inside rootEl when present (always reflects real browser caret)
     try {
-      const state = editor.getEditorState();
+      const domSel = window.getSelection?.();
+      const rawNode = domSel?.anchorNode;
+      if (rawNode && rootEl?.contains(rawNode)) {
+        if (rawNode === rootEl) {
+          const off = Math.max(0, Math.min(Number(domSel.anchorOffset) || 0, topKeys.length || rootEl.children.length));
+          return { index: Math.min(off, Math.max(0, (topKeys.length || rootEl.children.length) - 1)), atRootOffset: off, atBlockStart: false };
+        }
+        let node = rawNode.nodeType === Node.TEXT_NODE ? rawNode.parentElement : rawNode;
+        while (node && node.parentElement && node.parentElement !== rootEl) {
+          node = node.parentElement;
+        }
+        if (node && node.parentElement === rootEl) {
+          let idx = -1;
+          if (typeof editor.getElementByKey === "function" && topKeys.length) {
+            idx = topKeys.findIndex((k) => editor.getElementByKey(k) === node);
+          }
+          if (idx < 0) {
+            idx = Array.prototype.indexOf.call(rootEl.children, node);
+          }
+          if (idx >= 0) {
+            let atBlockStart = false;
+            if (domSel.isCollapsed && domSel.rangeCount > 0) {
+              try {
+                const rangeBefore = document.createRange();
+                rangeBefore.selectNodeContents(node);
+                rangeBefore.setEnd(rawNode, domSel.anchorOffset);
+                atBlockStart = rangeBefore.toString().replace(/[\u200B\uFEFF]/gu, "").length === 0;
+              } catch {
+                // Ignore range errors.
+              }
+            }
+            return { index: idx, atRootOffset: -1, atBlockStart };
+          }
+        }
+      }
+    } catch {
+      // Fall through to Lexical internal selection.
+    }
+
+    // 2. Fallback to Lexical EditorState selection
+    try {
       const nodeMap = state?._nodeMap;
-      const topKeys = getLexicalTopLevelKeys(state);
       const sel = state?._selection;
       const anchorKey = sel?.anchor?.key || sel?.focus?.key;
+      const isFocused = Boolean(rootEl && (document.activeElement === rootEl || rootEl.contains(document.activeElement)));
       if (anchorKey && nodeMap && topKeys.length) {
         if (anchorKey === "root") {
           const off = Number(sel?.anchor?.offset);
           if (Number.isInteger(off) && off >= 0 && off <= topKeys.length) {
-            return { index: Math.min(off, topKeys.length - 1), atRootOffset: off };
+            // Avoid jumping to top (root:0) when editor is not focused and selection merely defaulted to 0
+            if (off > 0 || isFocused) {
+              return { index: Math.min(off, Math.max(0, topKeys.length - 1)), atRootOffset: off, atBlockStart: false };
+            }
           }
         } else {
-          let cur = nodeMap.get(anchorKey);
-          for (let guard = 0; cur && guard < 30; guard += 1) {
-            if (cur.__parent === "root") {
-              const idx = topKeys.indexOf(cur.__key);
-              if (idx >= 0) return { index: idx, atRootOffset: -1 };
-              break;
+          const resolveFromNodeMap = () => {
+            let cur = nodeMap.get(anchorKey);
+            for (let guard = 0; cur && guard < 30; guard += 1) {
+              const parentKey = typeof cur.getParent === "function" ? cur.getParent()?.getKey?.() : cur.__parent;
+              const curKey = typeof cur.getKey === "function" ? cur.getKey() : cur.__key;
+              if (parentKey === "root") {
+                const idx = topKeys.indexOf(curKey);
+                if (idx >= 0) {
+                  const firstChildKey = typeof cur.getFirstChild === "function" ? cur.getFirstChild()?.getKey?.() : cur.__first;
+                  const atBlockStart = Number(sel?.anchor?.offset) === 0 && (anchorKey === curKey || firstChildKey === anchorKey);
+                  return { index: idx, atRootOffset: -1, atBlockStart };
+                }
+                break;
+              }
+              cur = parentKey ? nodeMap.get(parentKey) : null;
             }
-            cur = cur.__parent ? nodeMap.get(cur.__parent) : null;
-          }
+            return null;
+          };
+          const resolved = typeof state.read === "function" ? state.read(resolveFromNodeMap) : resolveFromNodeMap();
+          if (resolved) return resolved;
         }
       }
     } catch {
-      // Fall through to DOM selection fallback.
+      // Ignore Lexical selection errors.
     }
 
-    try {
-      const domSel = window.getSelection?.();
-      let node = domSel?.anchorNode;
-      if (node && body?.contains(node)) {
-        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-        while (node && node.parentElement && node.parentElement !== body) {
-          node = node.parentElement;
-        }
-        if (node && node.parentElement === body) {
-          const idx = Array.prototype.indexOf.call(body.children, node);
-          if (idx >= 0) return { index: idx, atRootOffset: -1 };
-        }
-      }
-    } catch {
-      // Ignore DOM selection errors.
-    }
-
-    return { index: -1, atRootOffset: -1 };
+    return { index: -1, atRootOffset: -1, atBlockStart: false };
   }
 
   async function injectArticleLexical(found, payload) {
@@ -1785,10 +1879,18 @@
 
     let targetNodes;
     let focusBlockIndex = -1;
-    if (mode === "insert") {
+    if (mode === "append") {
       const currentJson = editor.getEditorState().toJSON();
       const existing = Array.isArray(currentJson?.root?.children) ? [...currentJson.root.children] : [];
-      const selPos = findLexicalSelectionBlockIndex(editor, body);
+      while (existing.length && isEmptyLexicalParagraph(existing.at(-1))) {
+        existing.pop();
+      }
+      targetNodes = [...existing, ...compiledNodes];
+      focusBlockIndex = existing.length + compiledNodes.length - 1;
+    } else if (mode === "insert") {
+      const currentJson = editor.getEditorState().toJSON();
+      const existing = Array.isArray(currentJson?.root?.children) ? [...currentJson.root.children] : [];
+      const selPos = findLexicalSelectionBlockIndex(editor, body, payload.cursorHint, existing);
 
       if (selPos.atRootOffset >= 0 && selPos.atRootOffset <= existing.length) {
         const before = existing.slice(0, selPos.atRootOffset);
@@ -1797,8 +1899,9 @@
         focusBlockIndex = before.length + compiledNodes.length - 1;
       } else if (selPos.index >= 0 && selPos.index < existing.length) {
         const isEmptyAnchor = isEmptyLexicalParagraph(existing[selPos.index]);
-        const before = isEmptyAnchor ? existing.slice(0, selPos.index) : existing.slice(0, selPos.index + 1);
-        const after = existing.slice(selPos.index + 1);
+        const insertBefore = isEmptyAnchor || selPos.atBlockStart;
+        const before = insertBefore ? existing.slice(0, selPos.index) : existing.slice(0, selPos.index + 1);
+        const after = isEmptyAnchor ? existing.slice(selPos.index + 1) : insertBefore ? existing.slice(selPos.index) : existing.slice(selPos.index + 1);
         targetNodes = [...before, ...compiledNodes, ...after];
         focusBlockIndex = before.length + compiledNodes.length - 1;
       } else {
@@ -2067,18 +2170,48 @@
       return { injected: true, blockCount: 0, imagesBound: 0 };
     }
 
-    // Assemble final block sequence depending on replace vs insert mode
+    // Assemble final block sequence depending on replace vs insert vs append mode
     let targetBlocks;
-    if (mode === "insert") {
-      const sel = initialState.getSelection();
-      const anchorKey = sel.getAnchorKey();
-      const idx = existingBlocks.findIndex((b) => b.getKey() === anchorKey);
+    let focusBlockKey = "";
+    if (mode === "append") {
+      const trimmedExisting = [...existingBlocks];
+      while (
+        trimmedExisting.length &&
+        trimmedExisting.at(-1).getType() === "unstyled" &&
+        trimmedExisting.at(-1).getText() === ""
+      ) {
+        trimmedExisting.pop();
+      }
+      targetBlocks = [...trimmedExisting, ...compiledBlocks];
+    } else if (mode === "insert") {
+      const hint = payload.cursorHint;
+      let idx = -1;
+      let atBlockStart = false;
+      if (hint && typeof hint === "object") {
+        if (hint.blockKey) {
+          idx = existingBlocks.findIndex((b) => b.getKey() === hint.blockKey);
+        }
+        if (idx < 0 && Number.isInteger(hint.blockIndex) && hint.blockIndex >= 0 && hint.blockIndex < existingBlocks.length) {
+          idx = hint.blockIndex;
+        }
+        atBlockStart = Boolean(hint.atBlockStart);
+      }
+      if (idx < 0) {
+        const sel = initialState.getSelection();
+        const anchorKey = sel.getAnchorKey();
+        idx = existingBlocks.findIndex((b) => b.getKey() === anchorKey);
+        if (idx >= 0 && sel.getAnchorOffset() === 0 && sel.isCollapsed()) {
+          atBlockStart = true;
+        }
+      }
       if (idx >= 0) {
         const anchorBlock = existingBlocks[idx];
         const isEmptyAnchor = anchorBlock.getType() === "unstyled" && anchorBlock.getText() === "";
-        const before = isEmptyAnchor ? existingBlocks.slice(0, idx) : existingBlocks.slice(0, idx + 1);
-        const after = existingBlocks.slice(idx + 1);
+        const insertBefore = isEmptyAnchor || atBlockStart;
+        const before = insertBefore ? existingBlocks.slice(0, idx) : existingBlocks.slice(0, idx + 1);
+        const after = isEmptyAnchor ? existingBlocks.slice(idx + 1) : insertBefore ? existingBlocks.slice(idx) : existingBlocks.slice(idx + 1);
         targetBlocks = [...before, ...compiledBlocks, ...after];
+        focusBlockKey = compiledBlocks.at(-1)?.getKey?.() || "";
       } else {
         const trimmedExisting = [...existingBlocks];
         while (
@@ -2110,7 +2243,7 @@
     }
 
     expectedMinContentBlocks = Math.max(1, targetBlocks.length - 1);
-    const finalFocusKey = targetBlocks.at(-1).getKey();
+    const finalFocusKey = focusBlockKey || targetBlocks.at(-1).getKey();
     try {
       body.focus({ preventScroll: true });
     } catch {

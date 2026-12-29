@@ -411,6 +411,7 @@
 
     const md = new marked.Marked({
       gfm: true,
+      breaks: true,
       extensions: [
         {
           name: "obsidianImage",
@@ -469,9 +470,7 @@
               if (Array.isArray(token.tokens) && token.tokens.length) {
                 walk(token.tokens, styles, linkUrl);
               } else {
-                // Soft line breaks inside a paragraph become spaces for natural CJK/Latin flow,
-                // unless preceded by explicit <br>. Keep single spaces intact.
-                const cleaned = decodeEntities(token.text).replace(/\n/gu, " ");
+                const cleaned = decodeEntities(token.text);
                 appendTextToBuffer(buf, cleaned, styles, linkUrl);
               }
               break;
@@ -600,14 +599,38 @@
       walkBlockTokens(inner, { insideQuote: true });
     }
 
+    function appendLineToTextBlock(target, addition) {
+      if (!addition || addition.kind !== "text" || !addition.text) return;
+      const offsetDelta = target.text.length + 1; // +1 for "\n"
+      target.text += "\n" + addition.text;
+      for (const s of addition.styles || []) {
+        target.styles.push({ offset: s.offset + offsetDelta, length: s.length, style: s.style });
+      }
+      for (const l of addition.links || []) {
+        target.links.push({ offset: l.offset + offsetDelta, length: l.length, url: l.url });
+      }
+    }
+
     function walkList(listToken, depth = 0) {
       const blockType = listToken.ordered ? "ordered-list-item" : "unordered-list-item";
-      const nestPrefix = depth > 0 ? `${"↳ ".repeat(Math.min(depth, 3))}` : "";
-      for (const item of listToken.items || []) {
-        let prefix = nestPrefix;
-        if (item.task) {
-          prefix += item.checked ? "☑ " : "☐ ";
+      const startNum = Number.isInteger(listToken.start) ? listToken.start : 1;
+      const items = listToken.items || [];
+      for (let itemIdx = 0; itemIdx < items.length; itemIdx += 1) {
+        const item = items[itemIdx];
+        const indent = depth >= 2 ? "\u00A0\u00A0".repeat(Math.min(depth - 1, 2)) : "";
+        let itemMarker = "";
+        if (depth > 0) {
+          if (item.task) {
+            itemMarker = `${indent}${item.checked ? "☑ " : "☐ "}`;
+          } else if (listToken.ordered) {
+            itemMarker = `${indent}${startNum + itemIdx}. `;
+          } else {
+            itemMarker = `${indent}${depth === 1 ? "◦ " : "· "}`;
+          }
+        } else if (item.task) {
+          itemMarker = item.checked ? "☑ " : "☐ ";
         }
+
         let prefixUsed = false;
         for (const sub of item.tokens || []) {
           if (sub.type === "checkbox") continue;
@@ -615,11 +638,24 @@
             const inlineList = Array.isArray(sub.tokens) && sub.tokens.length
               ? sub.tokens
               : [{ type: "text", text: sub.text || "" }];
+            const beforeLen = blocks.length;
+            const prevBlock = beforeLen > 0 ? blocks[beforeLen - 1] : null;
+            const canMergeIntoParent =
+              depth > 0 &&
+              prevBlock &&
+              prevBlock.kind === "text" &&
+              (prevBlock.blockType === "unordered-list-item" || prevBlock.blockType === "ordered-list-item");
+
             // Emit depth: 0 because X Articles GraphQL input rejects depth > 0 on list blocks
             emitInlineSequence(inlineList, blockType, 0, {
-              prefixText: prefixUsed ? nestPrefix : prefix
+              prefixText: prefixUsed ? indent : itemMarker
             });
             prefixUsed = true;
+
+            if (canMergeIntoParent && blocks.length > beforeLen && blocks[beforeLen].kind === "text") {
+              const mergedChild = blocks.splice(beforeLen, 1)[0];
+              appendLineToTextBlock(prevBlock, mergedChild);
+            }
           } else if (sub.type === "list") {
             walkList(sub, depth + 1);
           } else {

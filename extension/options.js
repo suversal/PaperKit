@@ -7,6 +7,7 @@
     tableMode: "native",
     coverMode: "smart",
     coverTheme: "midnight",
+    autoFormatPaste: true,
     autoCropCover: true,
     inlineCodeBold: true,
     autoReloadImages: false,
@@ -35,6 +36,7 @@
     const cm = settings.coverMode === "first-image" ? "smart" : settings.coverMode || "smart";
     $("pk-opt-cover").value = ["smart", "auto-card", "frontmatter", "none"].includes(cm) ? cm : "smart";
     $("pk-opt-table").value = settings.tableMode === "image" ? "image" : "native";
+    $("pk-opt-auto-format-paste").checked = settings.autoFormatPaste !== false;
     $("pk-opt-autoreload").checked = Boolean(settings.autoReloadImages);
     $("pk-opt-autocrop").checked = settings.autoCropCover !== false;
     $("pk-opt-inline-code-bold").checked = settings.inlineCodeBold !== false;
@@ -94,6 +96,9 @@
     });
     $("pk-opt-table").addEventListener("change", (e) => {
       void saveSettings({ tableMode: e.target.value });
+    });
+    $("pk-opt-auto-format-paste").addEventListener("change", (e) => {
+      void saveSettings({ autoFormatPaste: e.target.checked });
     });
     $("pk-opt-autoreload").addEventListener("change", (e) => {
       void saveSettings({ autoReloadImages: e.target.checked });

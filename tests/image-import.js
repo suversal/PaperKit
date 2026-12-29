@@ -383,8 +383,41 @@
 
       const listItems = tricky.blocks.filter((b) => b.blockType === "unordered-list-item");
       assert(listItems.every((b) => b.depth === 0), "All list items flattened to depth 0 for X GraphQL compatibility");
-      assert(listItems[1].text.startsWith("↳ ") && listItems[2].text.startsWith("↳ ↳ "), "Nested list visual hierarchy preserved via ↳ prefix");
+      assert(listItems.length === 1, `Nested sub-items merged into parent list block (got ${listItems.length})`);
+      assert(
+        listItems[0].text === "☑ 已完成主项\n◦ 二级子项\n\u00A0\u00A0· 三级子项",
+        `Nested list merged with linebreaks and clean ◦ / · markers (got ${JSON.stringify(listItems[0].text)})`
+      );
       assert(tricky.blocks.some((b) => b.kind === "image" && b.href === "assets/inline.png"), "HTML <img> parsed as image block");
+
+      // Verify nested list items with bold + links preserve exact UTF-16 offsets when merged into parent
+      const nestedLinkMd = [
+        "- 🌐 **苏码玩家个人博客** — 归档",
+        "  - 网站：[suversal.com](https://suversal.com)",
+        "  - 开源：[github.com/suversal](https://github.com/suversal)"
+      ].join("\n");
+      const nestedParsed = xMd.parseMarkdown(nestedLinkMd, "nested.md");
+      assert(nestedParsed.blocks.length === 1, "Parent + 2 sub-items merged into 1 unordered-list-item block");
+      const mergedItem = nestedParsed.blocks[0];
+      assert(!mergedItem.text.includes("↳"), "No ↳ arrow prefix in nested list");
+      const boldText = mergedItem.text.slice(mergedItem.styles[0].offset, mergedItem.styles[0].offset + mergedItem.styles[0].length);
+      assert(boldText === "苏码玩家个人博客", `Parent bold offset intact (got '${boldText}')`);
+      const link1 = mergedItem.text.slice(mergedItem.links[0].offset, mergedItem.links[0].offset + mergedItem.links[0].length);
+      const link2 = mergedItem.text.slice(mergedItem.links[1].offset, mergedItem.links[1].offset + mergedItem.links[1].length);
+      assert(link1 === "suversal.com" && link2 === "github.com/suversal", `Merged sub-item link offsets intact (got '${link1}', '${link2}')`);
+
+      // Verify single soft line breaks inside paragraphs (Obsidian / GFM breaks style) are preserved as \n
+      const softBreakMd = "**[买 VPS 别只看价格](https://suversal.com/vps)**\n从回程线路到机房避坑，买 VPS 前对照看一遍少交学费";
+      const softBreakParsed = xMd.parseMarkdown(softBreakMd, "softbreak.md");
+      assert(
+        softBreakParsed.blocks.length === 1 && softBreakParsed.blocks[0].text === "买 VPS 别只看价格\n从回程线路到机房避坑，买 VPS 前对照看一遍少交学费",
+        `Single newline preserved inside paragraph (got ${JSON.stringify(softBreakParsed.blocks[0]?.text)})`
+      );
+      const sbLink = softBreakParsed.blocks[0].links[0];
+      assert(
+        softBreakParsed.blocks[0].text.slice(sbLink.offset, sbLink.offset + sbLink.length) === "买 VPS 别只看价格",
+        "Link offset before single newline stays exact"
+      );
 
       const nestedFence = tricky.blocks.find((b) => b.kind === "code");
       assert(nestedFence.markdown.startsWith("````markdown\n```js"), "Dynamic 4-backtick code fence prevents nested fence breakage");
@@ -611,6 +644,12 @@
       assert(coverSaved.saved === true, "ArticleEntityUpdateCoverMedia HTTP 200 resolves wait-cover-save");
 
       report.push({ name: "5. GraphQL Auto-Save & Cover-Save Guard", status: "PASS" });
+    }
+
+    // Test 6: Lexical & Draft.js Cursor Splicing Guard (Never Jumps to Top!)
+    if (env.testLexicalCursorSplicing) {
+      await env.testLexicalCursorSplicing(xMd);
+      report.push({ name: "6. Lexical & Draft.js Cursor Splicing (No Top-Jump Regression)", status: "PASS" });
     }
 
     return report;
@@ -1045,6 +1084,140 @@
         }
         assert(blocked, `SSRF redirect to ${bad} was blocked`);
       }
+      // 3. Default settings include autoFormatPaste: true and can be toggled to false
+      const callBgAction = (payload) =>
+        new Promise((resolve, reject) => {
+          bgSandbox._listener(
+            { source: "x-md", ...payload },
+            { frameId: 0, tab: { id: 1 }, url: "https://x.com/compose/articles/edit/1" },
+            (resp) => (resp.error ? reject(new Error(resp.error)) : resolve(resp.result))
+          );
+        });
+      const initialSettings = await callBgAction({ action: "settings-get" });
+      assert(initialSettings.autoFormatPaste === true, "DEFAULT_SETTINGS.autoFormatPaste defaults to true");
+      const updatedSettings = await callBgAction({ action: "settings-set", settings: { autoFormatPaste: false } });
+      assert(updatedSettings.autoFormatPaste === false, "settings-set persists autoFormatPaste: false");
+    }
+
+    async function testLexicalCursorSplicing(xMd) {
+      // Build an in-memory Lexical editor on composerBody with 4 blocks:
+      // [0] "第一段", [1] "" (empty line), [2] "第二段", [3] "第三段"
+      // Deliberately set stale Lexical _selection to root:0 (the exact condition that caused top-jumps!)
+      const makePara = (text) => ({
+        children: text ? [{ detail: 0, format: 0, mode: "normal", style: "", text, type: "text", version: 1 }] : [],
+        direction: null,
+        format: "",
+        indent: 0,
+        textFormat: 0,
+        textStyle: "",
+        type: "paragraph",
+        version: 1
+      });
+      let lexJson = {
+        root: {
+          children: [makePara("第一段"), makePara(""), makePara("第二段"), makePara("第三段")],
+          direction: null,
+          format: "",
+          indent: 0,
+          type: "root",
+          version: 1
+        }
+      };
+      const buildMockState = (json, staleRootZero = true) => {
+        const nodeMap = new Map();
+        const childKeys = json.root.children.map((_, i) => `k${i}`);
+        nodeMap.set("root", {
+          __key: "root",
+          __children: childKeys,
+          getChildrenKeys: () => childKeys,
+          getWritable() { return this; },
+          getChildAtIndex: () => null,
+          getLastChild: () => null
+        });
+        childKeys.forEach((k) => nodeMap.set(k, { __key: k, __parent: "root" }));
+        return {
+          _nodeMap: nodeMap,
+          _selection: staleRootZero
+            ? { anchor: { key: "root", offset: 0, type: "element" }, focus: { key: "root", offset: 0, type: "element" } }
+            : null,
+          read: (fn) => fn(),
+          toJSON: () => JSON.parse(JSON.stringify(json))
+        };
+      };
+      let currentLexState = buildMockState(lexJson, true);
+      const mockLexicalEditor = {
+        getRootElement: () => composerBody,
+        getEditorState: () => currentLexState,
+        parseEditorState: (nextJson) => {
+          lexJson = JSON.parse(JSON.stringify(nextJson));
+          return buildMockState(lexJson, true);
+        },
+        setEditorState: (st) => {
+          currentLexState = st;
+        },
+        update: (fn, opts) => {
+          mockLexicalEditor._pendingEditorState = currentLexState;
+          fn();
+          opts?.onUpdate?.();
+        }
+      };
+
+      const savedFiber = composerBody.__reactFiber$mock;
+      composerBody.__lexicalEditor = mockLexicalEditor;
+      try {
+        // Case A: Paste on empty line at index 1 while Lexical _selection is stale at root:0 -> MUST replace index 1, NOT jump to top!
+        const snip1 = xMd.parseMarkdown("**插入内容A**", "snip1.md");
+        await xMd.bridgeCall("inject-article", {
+          mode: "insert",
+          blocks: snip1.blocks,
+          cursorHint: { atRootOffset: -1, blockIndex: 1, blockKey: "", atBlockStart: true, atBlockEnd: true, blockText: "", totalBlocks: 4 }
+        });
+        let texts = lexJson.root.children.map((n) => (n.children || []).map((c) => c.text || "").join(""));
+        assert(texts[0] === "第一段" && texts[1] === "插入内容A" && texts[2] === "第二段", `Empty-line paste spliced at index 1 (got ${JSON.stringify(texts)})`);
+
+        // Case B: Paste at end of non-empty block index 2 ("第二段") while _selection is stale at root:0 -> inserts after index 2
+        const snip2 = xMd.parseMarkdown("## 中间小节", "snip2.md");
+        await xMd.bridgeCall("inject-article", {
+          mode: "insert",
+          blocks: snip2.blocks,
+          cursorHint: { atRootOffset: -1, blockIndex: 2, blockKey: "", atBlockStart: false, atBlockEnd: true, blockText: "第二段", totalBlocks: lexJson.root.children.length }
+        });
+        texts = lexJson.root.children.map((n) => (n.children || []).map((c) => c.text || "").join(""));
+        assert(texts[2] === "第二段" && texts[3] === "中间小节" && texts[4] === "第三段", `Non-empty block paste inserted after index 2 (got ${JSON.stringify(texts)})`);
+
+        // Case C: Paste at start of non-empty block index 4 ("第三段") -> inserts right BEFORE index 4
+        const snip3 = xMd.parseMarkdown("前插段落", "snip3.md");
+        await xMd.bridgeCall("inject-article", {
+          mode: "insert",
+          blocks: snip3.blocks,
+          cursorHint: { atRootOffset: -1, blockIndex: 4, blockKey: "", atBlockStart: true, atBlockEnd: false, blockText: "第三段", totalBlocks: lexJson.root.children.length }
+        });
+        texts = lexJson.root.children.map((n) => (n.children || []).map((c) => c.text || "").join(""));
+        assert(texts[4] === "前插段落" && texts[5] === "第三段", `atBlockStart paste inserted before index 4 (got ${JSON.stringify(texts)})`);
+
+        // Case D: mode: "append" with stale root:0 selection -> MUST append at end, never top!
+        const snip4 = xMd.parseMarkdown("文末追加段落", "snip4.md");
+        await xMd.bridgeCall("inject-article", {
+          mode: "append",
+          blocks: snip4.blocks
+        });
+        texts = lexJson.root.children.map((n) => (n.children || []).map((c) => c.text || "").join(""));
+        const nonEmptyTexts = texts.filter(Boolean);
+        assert(nonEmptyTexts[0] === "第一段" && nonEmptyTexts.at(-1) === "文末追加段落", `mode:'append' appended at end (got ${JSON.stringify(nonEmptyTexts)})`);
+
+        // Case E: mode: "insert" WITHOUT cursorHint when unfocused & _selection is stale root:0 -> falls back to append at end, NOT top!
+        const snip5 = xMd.parseMarkdown("无焦点兜底段落", "snip5.md");
+        await xMd.bridgeCall("inject-article", {
+          mode: "insert",
+          blocks: snip5.blocks
+        });
+        texts = lexJson.root.children.map((n) => (n.children || []).map((c) => c.text || "").join(""));
+        const nonEmpty2 = texts.filter(Boolean);
+        assert(nonEmpty2[0] === "第一段" && nonEmpty2.at(-1) === "无焦点兜底段落", `Unfocused root:0 fallback does not jump to top (got ${JSON.stringify(nonEmpty2)})`);
+      } finally {
+        delete composerBody.__lexicalEditor;
+        composerBody.__reactFiber$mock = savedFiber;
+      }
     }
 
     const mockHarness = setupMockDraftAndNetwork(composerBody, vmGlobal);
@@ -1054,6 +1227,7 @@
       xMd: sandbox.xMd,
       fsFixtureText: fixtureText,
       backgroundTestHook: testBackgroundSecurity,
+      testLexicalCursorSplicing,
       ...mockHarness
     })
       .then((res) => {

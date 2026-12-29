@@ -82,6 +82,94 @@
     return locateComposerElements();
   }
 
+  function captureCursorHint(ctx, eventTarget) {
+    if (!ctx?.body) return null;
+    const body = ctx.body;
+    const container = ctx.root || body;
+    const sel = window.getSelection?.();
+    const anchorNode = sel && sel.rangeCount > 0 && body.contains(sel.anchorNode) ? sel.anchorNode : null;
+    const anchorOffset = anchorNode ? sel.anchorOffset : -1;
+    const focusNode = sel && sel.rangeCount > 0 && body.contains(sel.focusNode) ? sel.focusNode : null;
+    const focusOffset = focusNode ? sel.focusOffset : -1;
+
+    const resolveChildPos = (node, offset) => {
+      if (!node || !body.contains(node)) return null;
+      if (node === container || node === body) {
+        const children = container.children || [];
+        const childCount = children.length;
+        const clampedOffset = Math.max(0, Math.min(Number(offset) || 0, childCount));
+        return {
+          atRootOffset: clampedOffset,
+          blockIndex: childCount > 0 ? Math.min(clampedOffset, childCount - 1) : 0,
+          blockKey: "",
+          atBlockStart: false,
+          atBlockEnd: false,
+          blockText: ""
+        };
+      }
+      let cur = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+      let offsetKeyEl = cur?.closest?.("[data-offset-key]") || null;
+      while (cur && cur.parentElement && cur.parentElement !== container) {
+        cur = cur.parentElement;
+      }
+      if (!cur || cur.parentElement !== container) return null;
+      const idx = Array.prototype.indexOf.call(container.children, cur);
+      if (idx < 0) return null;
+
+      if (!offsetKeyEl) offsetKeyEl = cur.querySelector?.("[data-offset-key]") || null;
+      const rawOffsetKey = offsetKeyEl?.getAttribute("data-offset-key") || "";
+      const blockKey = rawOffsetKey ? rawOffsetKey.split("-")[0] : "";
+      const blockText = norm(cur.textContent || "");
+
+      let atBlockStart = false;
+      let atBlockEnd = false;
+      if (sel && sel.rangeCount > 0 && node === sel.anchorNode && sel.isCollapsed) {
+        try {
+          const rangeBefore = document.createRange();
+          rangeBefore.selectNodeContents(cur);
+          rangeBefore.setEnd(node, offset);
+          const beforeText = rangeBefore.toString().replace(/[\u200B\uFEFF]/gu, "");
+          const totalText = (cur.textContent || "").replace(/[\u200B\uFEFF]/gu, "");
+          atBlockStart = beforeText.length === 0;
+          atBlockEnd = beforeText.length >= totalText.length;
+        } catch {
+          // Ignore range errors.
+        }
+      }
+
+      return {
+        atRootOffset: -1,
+        blockIndex: idx,
+        blockKey,
+        atBlockStart,
+        atBlockEnd,
+        blockText: blockText.slice(0, 120)
+      };
+    };
+
+    const pos =
+      resolveChildPos(anchorNode, anchorOffset) ||
+      resolveChildPos(focusNode, focusOffset) ||
+      resolveChildPos(eventTarget, 0);
+
+    if (!pos) return null;
+
+    let hasSelectionAll = false;
+    if (sel && !sel.isCollapsed && anchorNode && focusNode) {
+      const selLen = String(sel.toString() || "").replace(/\s+/gu, "").length;
+      const bodyLen = String(body.innerText || body.textContent || "").replace(/\s+/gu, "").length;
+      if (bodyLen > 0 && selLen >= bodyLen) {
+        hasSelectionAll = true;
+      }
+    }
+
+    return {
+      ...pos,
+      totalBlocks: (container.children || []).length,
+      hasSelectionAll
+    };
+  }
+
   function fitGraphemes(text, maxLen = 100) {
     const clean = String(text || "").trim();
     if (!maxLen || maxLen < 0 || clean.length <= maxLen) return { value: clean, truncated: false };
@@ -444,7 +532,10 @@
     }, 1500);
   }
 
-  async function executeArticleImport(plan, { mode = "replace", autoCropCover = true, signal, onProgress, onStatus } = {}) {
+  async function executeArticleImport(
+    plan,
+    { mode = "replace", autoCropCover = true, cursorHint = null, signal, onProgress, onStatus } = {}
+  ) {
     const startedAt = performance.now();
     const notes = [...(plan.notes || [])];
 
@@ -504,7 +595,8 @@
       "inject-article",
       {
         mode,
-        blocks: blocksToInject
+        blocks: blocksToInject,
+        cursorHint
       },
       [],
       25000
@@ -586,6 +678,7 @@
     visible,
     wait,
     editorContext,
+    captureCursorHint,
     hasCoverMedia,
     getDraftStatus,
     ensureOpenDraft,
