@@ -1335,6 +1335,12 @@
   function resolveSupportedBlockType(editor, requested) {
     const renderMap = editor.props?.blockRenderMap;
     if (!renderMap || typeof renderMap.has !== "function") return requested;
+    // X Articles Draft.js uses header-one for Heading (标题) and header-two for Subheading (副标题).
+    // When blockRenderMap supports header-one, map logical header-two -> header-one and header-three -> header-two.
+    if (renderMap.has("header-one")) {
+      if (requested === "header-two") return "header-one";
+      if (requested === "header-three") return renderMap.has("header-two") ? "header-two" : "header-one";
+    }
     if (renderMap.has(requested)) return requested;
     if (requested === "header-three" && renderMap.has("header-two")) return "header-two";
     if (requested === "header-two" && renderMap.has("header-one")) return "header-one";

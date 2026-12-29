@@ -419,6 +419,33 @@
         "Link offset before single newline stays exact"
       );
 
+      // Verify multi-H1 document keeps all # headings as header-two, maps ## to header-three, and uses filename as title
+      const multiH1Md = [
+        "# 关于我",
+        "",
+        "正文介绍。",
+        "",
+        "# 🌐 网络、软路由与服务器",
+        "",
+        "## 家庭网络与随身软路由",
+        "",
+        "- 条目一"
+      ].join("\n");
+      const multiH1 = xMd.parseMarkdown(multiH1Md, "全部保姆级教程索引.md");
+      assert(multiH1.title === "全部保姆级教程索引", `Multi-H1 doc uses filename as title (got '${multiH1.title}')`);
+      assert(
+        multiH1.blocks[0].blockType === "header-two" && multiH1.blocks[0].text === "关于我",
+        "First # section heading preserved in body as header-two"
+      );
+      assert(
+        multiH1.blocks[2].blockType === "header-two" && multiH1.blocks[2].text === "🌐 网络、软路由与服务器",
+        "Second # section heading mapped to header-two"
+      );
+      assert(
+        multiH1.blocks[3].blockType === "header-three" && multiH1.blocks[3].text === "家庭网络与随身软路由",
+        "## subheading mapped to header-three when body uses # for top-level headings"
+      );
+
       const nestedFence = tricky.blocks.find((b) => b.kind === "code");
       assert(nestedFence.markdown.startsWith("````markdown\n```js"), "Dynamic 4-backtick code fence prevents nested fence breakage");
 
@@ -1217,6 +1244,36 @@
       } finally {
         delete composerBody.__lexicalEditor;
         composerBody.__reactFiber$mock = savedFiber;
+      }
+
+      // Case F: Draft.js with X Articles blockRenderMap (header-one = Heading, header-two = Subheading)
+      const draftNode = composerBody.__reactFiber$mock.return.stateNode;
+      const origRenderMap = draftNode.props.blockRenderMap;
+      draftNode.props.blockRenderMap = new ImmMap([
+        ["unstyled", {}],
+        ["header-one", {}],
+        ["header-two", {}],
+        ["blockquote", {}],
+        ["unordered-list-item", {}],
+        ["ordered-list-item", {}],
+        ["atomic", {}]
+      ]);
+      try {
+        const headingMd = "# 第一章\n\n# 第二章\n\n## 第二章副标题\n\n正文";
+        const parsedH = xMd.parseMarkdown(headingMd, "headings.md");
+        await xMd.bridgeCall("inject-article", { mode: "replace", blocks: parsedH.blocks });
+        const draftOut = draftNode._latestEditorState
+          .getCurrentContent()
+          .getBlocksAsArray()
+          .map((b) => [b.getType(), b.getText()]);
+        assert(
+          draftOut[0][0] === "header-one" && draftOut[0][1] === "第一章" &&
+          draftOut[1][0] === "header-one" && draftOut[1][1] === "第二章" &&
+          draftOut[2][0] === "header-two" && draftOut[2][1] === "第二章副标题",
+          `Draft.js with header-one maps # -> header-one and ## -> header-two (got ${JSON.stringify(draftOut)})`
+        );
+      } finally {
+        draftNode.props.blockRenderMap = origRenderMap;
       }
     }
 

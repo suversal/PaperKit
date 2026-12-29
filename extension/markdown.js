@@ -433,15 +433,28 @@
 
     const tokens = md.lexer(body);
 
-    // Title resolution: YAML title > first H1 > filename
+    // Title resolution:
+    // - If there is a single H1 (typical "title at top" doc), treat it as the article title
+    //   and remove it from body (unless frontmatter defines a different title).
+    // - If there are multiple H1s, they are body section headings (e.g. `# Section 1`, `# Section 2`),
+    //   so keep them all in body and fall back to frontmatter title or filename.
+    const h1Count = tokens.filter((t) => t.type === "heading" && t.depth === 1).length;
     const firstH1Index = tokens.findIndex((t) => t.type === "heading" && t.depth === 1);
     const firstH1Text = firstH1Index >= 0 ? inlinePlainText(tokens[firstH1Index].tokens).replace(/\s+/gu, " ").trim() : "";
     const fallbackFileTitle = String(filename || "").replace(/\.(?:md|markdown|txt)$/iu, "").trim();
-    const title = frontmatterTitle || firstH1Text || fallbackFileTitle || "";
+    const useSingleH1AsTitle = h1Count === 1;
+    const title = frontmatterTitle || (useSingleH1AsTitle ? firstH1Text : "") || fallbackFileTitle || "";
 
-    if (firstH1Index >= 0 && (!frontmatterTitle || frontmatterTitle === firstH1Text)) {
+    if (
+      firstH1Index >= 0 &&
+      ((useSingleH1AsTitle && !frontmatterTitle) || (frontmatterTitle && frontmatterTitle === firstH1Text))
+    ) {
       tokens.splice(firstH1Index, 1);
     }
+
+    // If body still contains H1 headings, map # -> header-two (X Heading) and ##+ -> header-three (X Subheading)
+    // so heading hierarchy is preserved instead of flattening # and ## to the same level.
+    const hasBodyH1 = tokens.some((t) => t.type === "heading" && t.depth === 1);
 
     const blocks = [];
 
@@ -671,7 +684,13 @@
           case "space":
             break;
           case "heading": {
-            const targetType = token.depth <= 2 ? "header-two" : "header-three";
+            const targetType = hasBodyH1
+              ? token.depth <= 1
+                ? "header-two"
+                : "header-three"
+              : token.depth <= 2
+                ? "header-two"
+                : "header-three";
             emitInlineSequence(token.tokens, targetType, 0, { allowBlockSplit: false });
             break;
           }

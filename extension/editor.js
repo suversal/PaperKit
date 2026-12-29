@@ -477,12 +477,13 @@
       (node) => !node.closest('[contenteditable="false"], [data-testid="tweet"], table, pre')
     );
 
+    const hasH1 = headingNodes.some((n) => n.tagName === "H1");
     const headings = [];
     for (let i = 0; i < headingNodes.length; i += 1) {
       const node = headingNodes[i];
       const text = norm(node.textContent);
       if (!text) continue;
-      const level = node.tagName === "H3" ? 2 : 1;
+      const level = hasH1 ? (node.tagName === "H1" ? 1 : 2) : node.tagName === "H3" ? 2 : 1;
       const offsetEl = node.closest("[data-offset-key]") || node.querySelector("[data-offset-key]");
       const id = offsetEl?.getAttribute("data-offset-key") || `h-${i}`;
       headings.push({ id, level, text, element: node });
